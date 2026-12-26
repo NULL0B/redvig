@@ -23,6 +23,33 @@
       </nav>
       {{ partial "hero-cases.html" . }}
     </section>
+{{- $speed := hugo.Data.speed }}
+{{- $trial := index hugo.Data.agent_benchmark.trials 1 }}
+{{- $new := index (where $trial.variants "id" "new") 0 }}
+{{- $none := index (where $trial.variants "id" "none") 0 }}
+    <section class="workflows wrap" id="speed" aria-labelledby="speed-title">
+      <h2 id="speed-title">Speed you can see.</h2>
+      <p class="section-lede">An agent searches again and again. In the whole Linux kernel, a search takes less than a tenth of a second.</p>
+      <div class="workflow-grid speed">
+        {{- $linux := index $speed.search 0 }}
+        <article><p class="figure">{{ $linux.refs_ms }} ms</p><h3>Who uses this name in Linux?</h3><p>With the function around each, from {{ lang.FormatNumber 0 $linux.files }} files.</p></article>
+        <article><p class="figure">{{ $speed.worktree_s }} s</p><h3>A new worktree is ready</h3><p>The first answer in a new worktree of Kubernetes. It takes over the index of the one beside it. The next answers take about {{ $speed.worktree_next_ms }} ms.</p></article>
+        {{- $h := div (mul (sub $none.seconds_mean $new.seconds_mean) 20000.0) 3600 }}
+        <article><p class="figure">People + agents</p><h3>Then multiply</h3><p>1,000 agents that each ask 20 questions a day like those of our small trial would wait {{ lang.FormatNumber 0 $h }} hours less a day, and use fewer tokens. <a href="{{ "benchmarks/" | relURL }}#scale">The calculation, and its limits</a></p></article>
+      </div>
+      <figure class="example times">
+        <div class="example-head"><span>Find a name in the whole repository</span><span>redvig {{ $speed.version }}, ripgrep 16.0.0</span></div>
+        <table aria-label="Time to find a name with ripgrep and with redvig">
+          <thead><tr><th scope="col">Repository</th><th scope="col">ripgrep</th><th scope="col">redvig rg</th><th scope="col">Faster</th></tr></thead>
+          <tbody>
+            {{- range $speed.search }}
+            <tr><th scope="row">{{ .repository }} <small>{{ lang.FormatNumber 0 .files }} files</small></th><td>{{ lang.FormatNumber 0 .rg_ms }} ms</td><td><strong>{{ .redvig_ms }} ms</strong></td><td>{{ div (float .rg_ms) .redvig_ms | printf "%.0f" }}×</td></tr>
+            {{- end }}
+          </tbody>
+        </table>
+        <figcaption>One name each, on a Mac, with the index built before. A new worktree needs one built index of the same repository. <a href="{{ "search/" | relURL }}">Where redvig gains less</a></figcaption>
+      </figure>
+    </section>
     <section class="install-band" id="install" aria-labelledby="install-title">
       <div class="wrap install-layout install-steps">
         <div>
@@ -60,11 +87,9 @@
         </div>
       </div>
     </section>
-{{- $trial := index hugo.Data.agent_benchmark.trials 1 }}
-{{- $new := index (where $trial.variants "id" "new") 0 }}
     <section class="measured wrap" id="evidence" aria-labelledby="evidence-title">
       <div>
-        <h2 id="evidence-title">Less time, fewer tokens.</h2>
+        <h2 id="evidence-title">The agent finishes sooner.</h2>
         <p>We gave a coding agent, Kilo with the model Inkling 2 Mini, six questions about large repositories, {{ $trial.each }} times each, with and without redvig. With it, the agent took {{ partial "change.html" $new.seconds | replaceRE " less" "" }} less time and {{ partial "change.html" $new.input_tokens | replaceRE " less" "" }} fewer input tokens, and gave the same answers.</p>
         <p>This is a small trial, and we also used these questions to improve redvig, so they may flatter it. In an earlier test of 18 mixed tasks, redvig 0.8.1 brought no proven gain. We publish both, and are repeating the 18 tasks with 0.9.1. A first look at Claude Code and Codex, with one run each of three questions, points the same way as the small trial.</p>
         <a href="{{ "benchmarks/" | relURL }}">All experiments, and how to repeat them ↘</a>
