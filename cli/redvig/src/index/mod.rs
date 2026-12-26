@@ -14,6 +14,7 @@ pub mod trigram;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -170,8 +171,9 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// The state of the repository at `root` now. `cached` is the index a
-    /// long-lived process used last.
-    pub fn take(home: &Path, root: &Path, cached: Option<Arc<Index>>) -> io::Result<Snapshot> {
+    /// long-lived process used last. `within` is the directory that the caller
+    /// asks about, empty for all: only its part of the changes is complete.
+    pub fn take(home: &Path, root: &Path, within: &[u8], cached: Option<Arc<Index>>) -> io::Result<Snapshot> {
         let store = store_dir(home, root);
         let current = |cached: &Option<Arc<Index>>| -> io::Result<Option<Arc<Index>>> {
             match (cached, fs::read_to_string(store.join("current"))) {
@@ -184,7 +186,7 @@ impl Snapshot {
         // A damaged index is replaced like a missing one.
         let index = current(&cached).ok().flatten();
         if let Some(index) = &index {
-            let changes = index.changes();
+            let changes = index.changes(within);
             if !changes.too_many() {
                 return Ok(Snapshot { index: index.clone(), changes });
             }
@@ -196,7 +198,7 @@ impl Snapshot {
         // Another process may have done the work while this one waited.
         let newer = current(&index).ok().flatten();
         if let Some(newer) = newer.as_ref().filter(|n| index.as_ref().is_none_or(|i| i.name != n.name)) {
-            let changes = newer.changes();
+            let changes = newer.changes(within);
             if !changes.too_many() {
                 return Ok(Snapshot { index: newer.clone(), changes });
             }
@@ -382,8 +384,47 @@ impl Index {
         Changes { files: files.map(|i| (i as u32, Some(m.stat(i)))).collect(), ..Default::default() }
     }
 
-    /// Compares everything with the disk.
-    fn changes(&self) -> Changes {
+    /// Compares a directory and all below it with the disk; everything when it is empty.
+    fn changes(&self, within: &[u8]) -> Changes {
+        let m = &self.manifest;
+        let top = m.find_dir(within).filter(|_| !within.is_empty());
+        // What the index does not know, or where the rules above differ, needs the whole comparison.
+        let Some(top) = top.filter(|i| self.same_rules_above(*i)) else { return self.changes_in(0..m.dirs, 0..m.files, None) };
+        self.changes_in(m.dirs_below(within), m.files_below(within), Some(top))
+    }
+
+    /// Whether the ignore files in the directories above this one are as recorded: they decide about files in it.
+    fn same_rules_above(&self, mut dir: usize) -> bool {
+        let m = &self.manifest;
+        let known = m.rules();
+        while m.dir_parent(dir) != dir {
+            dir = m.dir_parent(dir);
+            let path = m.dir_path(dir);
+            for name in IGNORE_FILES {
+                let rule = if path.is_empty() { name.to_vec() } else { [path, b"/", name].concat() };
+                let now = fs::symlink_metadata(join(&self.root, &rule)).ok();
+                let same = match (m.find_file(&rule), now) {
+                    (Some(i), Some(meta)) => {
+                        let flags = m.flags(i);
+                        flags & manifest::RACY == 0
+                            && kind(&meta) == flags & (manifest::LINK | manifest::SPECIAL)
+                            && stat(&meta) == m.stat(i)
+                    }
+                    (Some(_), None) => false,
+                    // The signature covers the state of those that the listing leaves out.
+                    (None, Some(meta)) => meta.is_dir() || known.contains(&rule),
+                    (None, None) => true,
+                };
+                if !same {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Compares these directories and files with the disk, and `top` if it is not one of the directories.
+    fn changes_in(&self, dirs: Range<usize>, files: Range<usize>, top: Option<usize>) -> Changes {
         let m = &self.manifest;
         if signature(&self.root, &m.rules()) != m.signature {
             return Changes { rewalk: true, ..Default::default() };
@@ -398,7 +439,10 @@ impl Index {
                     }
                     _ => Some((i, false)),
                 };
-                (0..m.dirs).into_par_iter().with_min_len(64).filter_map(check).collect::<Vec<_>>()
+                let mut found: Vec<_> = dirs.into_par_iter().with_min_len(64).filter_map(check).collect();
+                // Above all others, so it comes first.
+                top.and_then(check).into_iter().for_each(|t| found.insert(0, t));
+                found
             },
             || {
                 let check = |buf: &mut Vec<u8>, i: usize| {
@@ -412,7 +456,7 @@ impl Index {
                         _ => Some((i as u32, None)),
                     }
                 };
-                (0..m.files).into_par_iter().with_min_len(64).map_init(Vec::new, check).flatten().collect::<Vec<_>>()
+                files.into_par_iter().with_min_len(64).map_init(Vec::new, check).flatten().collect::<Vec<_>>()
             },
         );
         let mut out = Changes { files: files.into_iter().collect(), ..Default::default() };

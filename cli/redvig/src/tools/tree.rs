@@ -223,10 +223,11 @@ fn kind(flags: u32) -> Kind {
 
 /// Whether the index could answer.
 fn from_index(cx: &Context, scope: &Arc<Scope>, filter: &Filter, want: &Want, out: &mut Vec<Entry>) -> bool {
-    let Some(snapshot) = git_root(&scope.abs).and_then(|root| cx.snapshot(root)) else { return false };
+    let Some(root) = git_root(&scope.abs) else { return false };
+    let Ok(dir) = scope.abs.strip_prefix(root).map(path_bytes) else { return false };
+    let Some(snapshot) = cx.snapshot(root, &dir) else { return false };
     let Snapshot { index, changes } = &*snapshot;
     let m = &index.manifest;
-    let Ok(dir) = scope.abs.strip_prefix(&index.root).map(path_bytes) else { return false };
     // Ignored, new, or inside `.git`: the disk knows.
     let Some(top) = m.find_dir(&dir) else { return false };
     if changes.dirs_gone.contains(&(top as u32)) {

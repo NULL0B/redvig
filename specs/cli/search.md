@@ -67,6 +67,7 @@ runs the real regex on those. A regex without such trigrams, an inverted match, 
 match reads everything.
 
 **Fresh answers.** Each command first compares the recorded state of every directory and file with the disk.
+A text search or a listing in one directory compares only that directory, with all below it, and the ignore files above it.
 What differs is read from the disk. A file that was written in the same clock tick as it was indexed counts as
 changed, since its time stamps prove nothing. Over 256 changed files or directories, over 16 MB of changes, or a
 changed ignore file, also one that is itself ignored, renews the index; unchanged shards are kept. A lock file lets

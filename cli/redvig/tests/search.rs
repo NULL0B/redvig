@@ -211,7 +211,18 @@ fn rg_prints_what_ripgrep_prints() {
 fn answers_follow_the_disk() {
     let repo = Repo::new("fresh");
     let check = |what: &str| {
-        for args in [&["rg", "-n", "needle"][..], &["rg", "--files", "--hidden"], &["grep", "-rn", "needle", "."], &["find", "."]] {
+        // One directory first: it compares only itself with the disk, and must not rely on a query for all.
+        for args in [
+            &["rg", "-n", "needle", "src/new"][..],
+            &["find", "src/new"],
+            &["rg", "--files", "--hidden", "src/new/x", "src"],
+            &["rg", "-n", "needle", "src"],
+            &["rg", "-n", "needle", "many"],
+            &["rg", "-n", "needle"],
+            &["rg", "--files", "--hidden"],
+            &["grep", "-rn", "needle", "."],
+            &["find", "."],
+        ] {
             let (index, disk) = (repo.run(args), repo.on_disk(args));
             assert_eq!(String::from_utf8_lossy(&index.stdout), String::from_utf8_lossy(&disk.stdout), "{what}: {args:?}");
             assert_eq!(index.status, disk.status, "{what}: {args:?}");
@@ -232,6 +243,19 @@ fn answers_follow_the_disk() {
     check("a new ignored file");
     repo.write("src/new/.keep", "needle wanted\n");
     check("a new hidden file that is wanted");
+    for (rule, what) in [("x\n", "an ignore file above"), ("*.txt\n", "a changed ignore file above"), ("", "an empty one")] {
+        repo.write("src/.gitignore", rule);
+        check(what);
+    }
+    fs::remove_file(repo.root.join("src/.gitignore")).unwrap();
+    check("a deleted ignore file above");
+    repo.write(".ignore", "z.*\ny.txt\n");
+    check("an ignore file at the top");
+    fs::remove_file(repo.root.join(".ignore")).unwrap();
+    check("none at the top");
+    fs::remove_file(repo.root.join("src/new/x/y.txt")).unwrap();
+    check("a deleted file in a directory");
+    repo.write("src/new/x/y.txt", "needle again\n");
     fs::remove_file(repo.root.join("README.md")).unwrap();
     check("a deleted file");
     fs::rename(repo.root.join("src/deep"), repo.root.join("src/moved")).unwrap();
