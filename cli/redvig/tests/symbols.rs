@@ -191,6 +191,34 @@ package shop
 }
 
 #[test]
+fn outline_is_short_for_lines_and_for_many_declarations() {
+    let repo = Repo::new("outline-short");
+    let head = "package shop\n6-16: public class Shop implements Closeable\n";
+    let sell = "8-13:   public void sell(Item item)\n";
+    assert_eq!(repo.same(&["outline", "java/shop/Shop.java:9"]), format!("{head}{sell}"));
+    // Lines of one file in one or several arguments, each declaration once.
+    let two = format!("{head}{sell}14:   void audit(int size, int count)\n");
+    assert_eq!(repo.same(&["outline", "java/shop/Shop.java:14,9,10"]), two);
+    assert_eq!(repo.same(&["outline", "java/shop/Shop.java:9", "java/shop/Shop.java:14"]), two);
+    let none = repo.run(&["outline", "java/shop/Shop.java:1"]);
+    assert_eq!((none.status.code(), &none.stdout[..]), (Some(0), &b"package shop\n"[..]));
+    assert!(String::from_utf8_lossy(&none.stderr).contains("line 1 is in no declaration"));
+    // More than 100 declarations: every one is still there, with its lines.
+    let methods: String = (0..120).map(|i| format!("    void method{i}(int first, String second) {{ }}\n")).collect();
+    repo.write("Many.java", &format!("class Many {{\n{methods}}}\nclass Last {{\n    int only;\n}}\n"));
+    let many = repo.run(&["outline", "Many.java"]);
+    let text = String::from_utf8(many.stdout).unwrap();
+    for i in 0..120 {
+        assert!(text.contains(&format!("{} method{i}", i + 2)), "{i}: {text}");
+    }
+    assert!(text.starts_with("1-122: class Many\n  2 method0, 3 method1, ") && text.ends_with("123-125: class Last\n  124 only\n"), "{text}");
+    assert!(text.lines().count() < 25 && !text.contains("second"), "{text}");
+    assert!(String::from_utf8_lossy(&many.stderr).contains("--full"));
+    assert_eq!(repo.ok(&["outline", "--full", "Many.java"]).matches("String second").count(), 120);
+    assert_eq!(repo.ok(&["outline", "Many.java:5"]), "1-122: class Many\n5:   void method3(int first, String second)\n");
+}
+
+#[test]
 fn symbols_finds_declarations() {
     let repo = Repo::new("symbols");
     let all = repo.same(&["symbols", "^Store$"]);

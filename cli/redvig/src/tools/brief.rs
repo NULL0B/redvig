@@ -33,7 +33,7 @@ args: [\"-n\", \"-t\", \"java\", \"some regex\", \"src\"]. No PCRE2. For the use
 
 pub const OUTLINE: &str = "\
 List the declarations of source files, nested, with their lines and signatures. Shorter than reading a large file.
-args: [\"FILE\", ...]";
+args: [\"FILE\", ...], or [\"FILE:120,340\", ...] for only the functions and types around these lines.";
 
 pub const SYMBOLS: &str = "\
 Find declarations by name in the whole repository, or below PATH. Prints the place, kind, qualified name, and signature.

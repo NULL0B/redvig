@@ -6,7 +6,7 @@ Rust, C++, and Kotlin. `-t` takes the names of `rg -t` too: `ts` is `.ts` and `.
 
 | Command | Answer |
 |---|---|
-| `outline FILE...` | The package and the declarations of files, nested, with their lines. Several files are each under their name; one that cannot be read does not hide the others, and the exit code is 2 |
+| `outline FILE[:LINE,...]...` | The package and the declarations of files, nested, with their lines. With lines, only the declarations around them. With more than 100 in all, those that have nothing inside are printed as lines and name, several to a line; `--full` prints all signatures. No declaration is left out. Several files are each under their name; one that cannot be read does not hide the others, and the exit code is 2 |
 | `symbols [-i] [-k KIND] [-p PACKAGE] [-t LANGUAGE] PATTERN [PATH...]` | Declarations whose name matches |
 | `def NAME \| FILE:LINE:COL \| FILE:LINE` | Where a name is declared, the best candidate first |
 | `refs [-k KIND] [--no-tests] [-p PACKAGE] [-t LANGUAGE] NAME \| FILE:LINE:COL \| FILE:LINE [PATH...]` | Uses of a name, or of all names that match a pattern, with the declaration around each, and its lines when it has several |

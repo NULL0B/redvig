@@ -25,9 +25,12 @@ use crate::symbols::packages::{Naming, Package, Packages};
 use crate::symbols::Symbols;
 
 pub const OUTLINE_HELP: &str = "\
-Usage: outline FILE...
+Usage: outline [--full] FILE[:LINE,...]...
 The package and the declarations of source files, nested, each with its lines:
   37-41:   public UserModel getUserById(RealmModel realm, String id)
+  FILE:40,95  only the declarations around these lines: the function and its class
+  --full      signatures also when there are more than 100 declarations in all;
+              without it, those with nothing inside then have only lines and name
 Read from the syntax, so a file with errors or unusual macros can lack some.
 ";
 pub const SYMBOLS_HELP: &str = "\
@@ -1266,62 +1269,152 @@ pub fn symbols(cx: &Context, args: Vec<OsString>, io: &mut Io) -> Result<i32, St
     Ok(0)
 }
 
+/// With more declarations than this in all, `outline` prints names in place of signatures.
+const MANY: usize = 100;
+/// Names are joined to lines of about this length.
+const NAMES_LINE: usize = 110;
+
 pub fn outline(cx: &Context, args: Vec<OsString>, io: &mut Io) -> Result<i32, String> {
     let mut parser = lexopt::Parser::from_args(args);
-    let mut files = Vec::new();
+    let (mut files, mut full) = (Vec::<(String, Vec<usize>)>::new(), false);
     while let Some(a) = parser.next().map_err(|e| e.to_string())? {
         match a {
-            Value(v) => files.push(text(v)?),
+            Long("full") => full = true,
+            Value(v) => {
+                let (file, lines) = file_and_lines(cx, text(v)?);
+                match files.last_mut().filter(|(f, l)| *f == file && !l.is_empty() && !lines.is_empty()) {
+                    Some((_, more)) => more.extend(lines),
+                    None => files.push((file, lines)),
+                }
+            }
             other => return Err(unsupported(other)),
         }
     }
-    match &files[..] {
-        [] => Err("a FILE is missing".into()),
-        [file] => outline_one(cx, file, false, io).map(|()| 0),
-        _ => {
-            // As for `cat`: one that cannot be read does not hide the others.
-            let mut code = 0;
-            for file in &files {
-                if let Err(e) = outline_one(cx, file, true, io) {
-                    let _ = writeln!(io.err, "outline: {e}");
-                    code = 2;
-                }
+    if files.is_empty() {
+        return Err("a FILE is missing".into());
+    }
+    let named = files.len() > 1;
+    // As for `cat`: one that cannot be read does not hide the others.
+    let mut code = 0;
+    let mut read = Vec::new();
+    for (file, lines) in &files {
+        match Outline::new(cx, file, lines) {
+            Ok(one) => read.push(one),
+            Err(e) if !named => return Err(e),
+            Err(e) => {
+                let _ = writeln!(io.err, "outline: {e}");
+                code = 2;
             }
-            Ok(code)
         }
     }
+    let count: usize = read.iter().map(|o| o.shown.len()).sum();
+    let names = count > MANY && !full;
+    for one in &read {
+        if !one.print(named, names, io) {
+            return Ok(code);
+        }
+    }
+    if names {
+        let _ = writeln!(io.err, "outline: {count} declarations, so most have only lines and name; FILE:LINE,LINE shows those around lines, --full all signatures");
+    }
+    Ok(code)
 }
 
-fn outline_one(cx: &Context, file: &str, named: bool, io: &mut Io) -> Answer<()> {
-    // One file is parsed faster than an index is checked, and an ignored one is not in it.
-    let (path, language, source, parsed) = parse(cx, file)?;
-    if named {
-        io.out.line(format!("{file}:").as_bytes());
-    }
-    let root = Repository::around(cx, path.parent().unwrap_or(&path)).root;
-    let place = path.strip_prefix(&root).map(path_bytes).unwrap_or_default();
-    let declared = parsed.package.as_ref().map(|p| &source[p.clone()]);
-    let package = Packages::new(&root).of(LANGUAGES[language].naming, &place, declared);
-    match (&package.declared, &package.name) {
-        (Some(declared), Some(name)) => drop(io.out.line(&[b"package ", &declared[..], b" (", name, b")"].concat())),
-        (Some(name), None) | (None, Some(name)) => drop(io.out.line(&[b"package ", &name[..]].concat())),
-        // Its directory is in FILE.
-        (None, None) => {}
-    }
-    let mut lines = Lines::new(&source);
-    let mut depths: Vec<usize> = Vec::with_capacity(parsed.decls.len());
-    for d in &parsed.decls {
-        let depth = if d.parent == NONE { 0 } else { depths[d.parent as usize] + 1 };
-        depths.push(depth);
-        let range = lines.range(&source, (d.name.start, d.range.end));
-        if !io.out.line(format!("{range}: {}{}", "  ".repeat(depth), one_line(&source[d.signature.clone()])).as_bytes()) {
-            return Ok(());
+/// `FILE:LINE,LINE`, unless a file has this name.
+fn file_and_lines(cx: &Context, arg: String) -> (String, Vec<usize>) {
+    let split = arg.rsplit_once(':').and_then(|(file, lines)| {
+        let lines = lines.split(',').map(|l| l.parse().ok().filter(|n| *n > 0)).collect::<Option<Vec<usize>>>()?;
+        Some((file.to_string(), lines))
+    });
+    split.filter(|_| !cx.cwd.join(&arg).exists()).unwrap_or((arg, Vec::new()))
+}
+
+struct Outline<'a> {
+    file: &'a str,
+    package: Option<Vec<u8>>,
+    source: Vec<u8>,
+    parsed: Parsed,
+    /// The declarations to print, each with its depth and lines.
+    shown: Vec<(usize, usize, String)>,
+    /// Asked for, but in no declaration.
+    outside: Vec<usize>,
+}
+
+impl<'a> Outline<'a> {
+    fn new(cx: &Context, file: &'a str, wanted: &[usize]) -> Answer<Self> {
+        // One file is parsed faster than an index is checked, and an ignored one is not in it.
+        let (path, language, source, parsed) = parse(cx, file)?;
+        let root = Repository::around(cx, path.parent().unwrap_or(&path)).root;
+        let place = path.strip_prefix(&root).map(path_bytes).unwrap_or_default();
+        let declared = parsed.package.as_ref().map(|p| &source[p.clone()]);
+        let package = Packages::new(&root).of(LANGUAGES[language].naming, &place, declared);
+        let package = match (&package.declared, &package.name) {
+            (Some(declared), Some(name)) => Some([b"package ", &declared[..], b" (", name, b")"].concat()),
+            (Some(name), None) | (None, Some(name)) => Some([b"package ", &name[..]].concat()),
+            // Its directory is in FILE.
+            (None, None) => None,
+        };
+        let mut lines = Lines::new(&source);
+        let mut depths: Vec<usize> = Vec::with_capacity(parsed.decls.len());
+        let (mut shown, mut outside) = (Vec::new(), wanted.to_vec());
+        for (i, d) in parsed.decls.iter().enumerate() {
+            let depth = if d.parent == NONE { 0 } else { depths[d.parent as usize] + 1 };
+            depths.push(depth);
+            // With its annotations, which can be above the name.
+            let first = if wanted.is_empty() { 0 } else { lines.at(d.range.start) };
+            let range = lines.range(&source, (d.name.start, d.range.end));
+            let last = range.rsplit('-').next().and_then(|l| l.parse().ok()).unwrap_or(first);
+            let around = |l: &usize| (first..=last).contains(l);
+            if wanted.is_empty() || wanted.iter().any(around) {
+                outside.retain(|l| !around(l));
+                shown.push((i, depth, range));
+            }
         }
+        Ok(Outline { file, package, source, parsed, shown, outside })
     }
-    if parsed.partial {
-        let _ = writeln!(io.err, "outline: the parser did not understand a part of {file}: declarations can be missing");
+
+    /// `false` when the output is full.
+    fn print(&self, named: bool, names: bool, io: &mut Io) -> bool {
+        if named {
+            io.out.line(format!("{}:", self.file).as_bytes());
+        }
+        if let Some(package) = &self.package {
+            io.out.line(package);
+        }
+        let mut joined = String::new();
+        for (n, (i, depth, range)) in self.shown.iter().enumerate() {
+            let d = &self.parsed.decls[*i];
+            let next = self.shown.get(n + 1).map(|(_, depth, _)| *depth);
+            if names && next.is_none_or(|next| next <= *depth) {
+                let name = if d.name.is_empty() { d.signature.clone() } else { d.name.clone() };
+                let start = if joined.is_empty() { "  ".repeat(*depth) } else { ", ".into() };
+                joined += &format!("{start}{range} {}", one_line(&self.source[name]));
+                if next == Some(*depth) && joined.len() < NAMES_LINE {
+                    continue;
+                }
+                if !io.out.line(std::mem::take(&mut joined).as_bytes()) {
+                    return false;
+                }
+                continue;
+            }
+            if !joined.is_empty() {
+                io.out.line(std::mem::take(&mut joined).as_bytes());
+            }
+            if !io.out.line(format!("{range}: {}{}", "  ".repeat(*depth), one_line(&self.source[d.signature.clone()])).as_bytes()) {
+                return false;
+            }
+        }
+        if !joined.is_empty() && !io.out.line(joined.as_bytes()) {
+            return false;
+        }
+        for line in &self.outside {
+            let _ = writeln!(io.err, "outline: {}: line {line} is in no declaration", self.file);
+        }
+        if self.parsed.partial {
+            let _ = writeln!(io.err, "outline: the parser did not understand a part of {}: declarations can be missing", self.file);
+        }
+        true
     }
-    Ok(())
 }
 
 /// The files with their number of declarations, and what they import, each with its number of files.
