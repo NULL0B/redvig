@@ -60,6 +60,8 @@ One index per Git repository or worktree, in `~/.redvig/index/<name>-<hash of th
 - **A new worktree** starts from the index of another worktree of the same repository, the one renewed last: a shard
   whose files have the same paths and bytes is linked, with its symbols, instead of written. The bytes are compared,
   so a wrong guess costs time and never an answer.
+- **A renewed shard** keeps the older table of symbols beside it (`*.base`), with a list of the files that are the same
+  (`*.same`), until the first query for symbols: it copies those and parses only the others.
 - **Symbols** (`*.symbols`), next to a shard, only after a command asked for them: [symbols.md](symbols.md).
 
 All are memory-mapped: a one-shot command reads only the pages that it needs, and processes share them.

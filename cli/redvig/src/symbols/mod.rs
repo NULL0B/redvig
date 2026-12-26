@@ -50,21 +50,48 @@ pub struct Symbols {
     packages: Packages,
 }
 
-/// Parses files and writes their table. `None` when it was stopped.
-fn table<'a>(files: &[(Option<usize>, &'a [u8], bool)], stop: Stop) -> Option<Vec<u8>> {
+/// An older table, and for each file of the new one its number there when it is the same.
+struct Base {
+    table: Table,
+    same: Vec<Option<usize>>,
+}
+
+impl Base {
+    /// What the build of the index left beside a shard.
+    fn open(index: &Index, shard: usize, files: usize) -> Option<Base> {
+        let [table, same] = index.base_paths(shard);
+        let table = Table::open(&table).ok()?;
+        let same = fs::read(same).ok()?;
+        let number = |n: &[u8]| Some(u32::from_le_bytes(n.try_into().ok()?) as usize).filter(|n| *n < table.files());
+        let same: Vec<_> = same.chunks_exact(4).map(number).collect();
+        (same.len() == files).then_some(Base { table, same })
+    }
+}
+
+/// Parses files and writes their table; those that `base` has are copied. `None` when it was stopped.
+fn table<'a>(files: &[(Option<usize>, &'a [u8], bool)], base: Option<&'a Base>, stop: Stop) -> Option<Vec<u8>> {
+    let known = |i: usize| base.and_then(|b| b.same[i]);
     let parsed: Vec<Option<Parsed>> = files
         .par_iter()
+        .enumerate()
         .with_max_len(16)
-        .map_init(Extractor::default, |extractor, (language, text, whole)| {
-            if stop() || !whole { None } else { extractor.parse((*language)?, text) }
+        .map_init(Extractor::default, |extractor, (i, (language, text, whole))| {
+            if stop() || !whole || known(i).is_some() { None } else { extractor.parse((*language)?, text) }
         })
         .collect();
     if stop() {
         return None;
     }
     let mut b = Builder::<'a>::new();
-    for ((language, text, _), parsed) in files.iter().zip(&parsed) {
-        b.file(*language, text, parsed.as_ref());
+    let refs = base.map(|b| b.table.refs_by_file()).unwrap_or_default();
+    for (i, ((language, text, _), parsed)) in files.iter().zip(&parsed).enumerate() {
+        match (base, known(i)) {
+            (Some(base), Some(old)) => b.copy(&base.table, old, &refs[old]),
+            _ => b.file(*language, text, parsed.as_ref()),
+        }
+    }
+    if base.is_some_and(|b| b.table.damaged()) {
+        return table(files, None, stop);
     }
     Some(b.encode())
 }
@@ -89,7 +116,9 @@ fn shard_table(index: &Index, shard: usize, stop: Stop) -> io::Result<Table> {
             (language, text, m.flags(i) & LIVE == 0)
         })
         .collect();
-    let bytes = table(&files, stop).ok_or_else(stopped)?;
+    let base = Base::open(index, shard, files.len());
+    let bytes = table(&files, base.as_ref(), stop).ok_or_else(stopped)?;
+    drop(base);
     // A symbol index that cannot be written costs time, not the answer.
     let tmp = path.with_extension(format!("{:016x}.symbols", new_id()));
     let written = fs::write(&tmp, &bytes).and_then(|()| fs::rename(&tmp, &path));
@@ -98,6 +127,8 @@ fn shard_table(index: &Index, shard: usize, stop: Stop) -> io::Result<Table> {
     } else if !index.has_shard(shard) {
         // The index was renewed meanwhile, and its old files are deleted.
         let _ = fs::remove_file(&path);
+    } else {
+        index.base_paths(shard).iter().for_each(|p| drop(fs::remove_file(p)));
     }
     Table::open(&path).or_else(|_| Table::from_memory(bytes))
 }
@@ -146,7 +177,7 @@ fn disk_part(root: &Path, paths: Vec<(Vec<u8>, u64)>, stop: Stop) -> io::Result<
         return Ok(None);
     }
     let all: Vec<_> = files.iter().map(|(path, text, small)| (languages::of(path, text), &text[..], *small)).collect();
-    let table = Arc::new(Table::from_memory(table(&all, stop).ok_or_else(stopped)?)?);
+    let table = Arc::new(Table::from_memory(table(&all, None, stop).ok_or_else(stopped)?)?);
     let files = files.into_iter().map(|(path, text, _)| (path, text)).collect();
     Ok(Some(Part { table, source: Source::Disk(files) }))
 }

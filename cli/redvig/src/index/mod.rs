@@ -35,6 +35,8 @@ const MAX_CHANGED_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The extension of the files that hold symbols, and the lock for writing them.
 const SYMBOLS: &str = "symbols";
+/// An older table of symbols, and which of its files a new shard still has: see `build::leave_base`.
+const BASE: [&str; 2] = ["base", "same"];
 const SYMBOLS_LOCK: &str = "symbols.lock";
 
 /// Files that change which files belong to the tree.
@@ -397,6 +399,11 @@ impl Index {
     /// The file with the symbols of a shard.
     pub fn symbols_path(&self, shard: usize) -> PathBuf {
         self.shard_path(shard).with_extension(SYMBOLS)
+    }
+
+    /// An older table and the numbers of the files in it, for a shard without symbols.
+    pub fn base_paths(&self, shard: usize) -> [PathBuf; 2] {
+        BASE.map(|e| self.shard_path(shard).with_extension(e))
     }
 
     /// Whether a shard still belongs to the index on the disk.

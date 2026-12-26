@@ -652,6 +652,27 @@ fn a_worktree_shares_the_index() {
     let (shared, all) = links("other", "shard");
     assert!(shared > 0 && shared < all, "{shared} of {all}");
 
+    // Much changes, as when another branch is checked out: the symbols of the other files are kept, and stay right.
+    let symbols = |tree: &Repo| {
+        for args in [&["symbols", "."][..], &["symbols", "-k", "function", "^changed"], &["refs", "foo"], &["refs", "changed"], &["def", "big3"]] {
+            let (index, disk) = (tree.run(args), tree.on_disk(args));
+            assert_eq!(String::from_utf8_lossy(&index.stdout), String::from_utf8_lossy(&disk.stdout), "{args:?}");
+        }
+    };
+    for round in 0..3 {
+        for i in 0..300 {
+            other.write(&format!("src/m{}/{i}.rs", i % 7), &format!("fn changed{round}_{i}() {{ changed(); foo() }}\n"));
+        }
+        fs::remove_file(other.root.join(format!("big/1{round}.rs"))).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        // Without symbols in between, what was left for them is passed on.
+        if round != 1 {
+            symbols(&other);
+        } else {
+            other.ok(&["rg", "-c", "changed"]);
+        }
+    }
+
     // Each index is on its own: neither a change nor a deletion reaches the other.
     repo.write("src/lib.rs", "pub fn changed() {}\n");
     same(&repo);

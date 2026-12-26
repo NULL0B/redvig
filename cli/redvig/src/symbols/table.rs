@@ -175,6 +175,35 @@ impl<'a> Builder<'a> {
         self.words[FILES].extend([package, ends[0], ends[1], flags]);
     }
 
+    /// Adds a file as another table has it. `refs` are its references there, from `refs_by_file`.
+    pub fn copy(&mut self, from: &'a Table, file: usize, refs: &[(u32, u32, u32)]) {
+        let (record, to) = (from.file(file), (self.words[FILES].len() / SIZES[FILES]) as u32);
+        let first = (self.words[DECLS].len() / SIZES[DECLS]) as u32;
+        let moved = |decl: u32| first + decl.saturating_sub(record.decls.start as u32);
+        let package = from.package(&record).map_or(NONE, |p| self.name(p));
+        for i in record.decls.clone() {
+            let w: [u32; 7] = std::array::from_fn(|n| from.word(DECLS, i, n));
+            let name = self.name(from.name(w[0] as usize));
+            let parent = match w[1] {
+                NONE => NONE,
+                p if p & OWNER != 0 => OWNER | self.name(from.name((p & !OWNER) as usize)),
+                p => moved(p),
+            };
+            self.words[DECLS].extend([name, parent, w[2], w[3], w[4], w[5], w[6]]);
+        }
+        for (name, what, around) in refs {
+            let name = self.name(from.name(*name as usize));
+            self.refs.push((name, *what, if around & IN_FILE != 0 { IN_FILE | to } else { moved(*around) }));
+        }
+        for i in record.imports.clone() {
+            let (path, flags) = from.import(i);
+            let name = self.name(path);
+            self.words[IMPORTS].extend([name, flags]);
+        }
+        let ends = [DECLS, IMPORTS].map(|s| (self.words[s].len() / SIZES[s]) as u32);
+        self.words[FILES].extend([package, ends[0], ends[1], record.flags]);
+    }
+
     pub fn encode(mut self) -> Vec<u8> {
         let mut sorted: Vec<(&[u8], u32)> = self.names.iter().map(|(t, n)| (&t[..], *n)).collect();
         sorted.sort_unstable();
@@ -445,6 +474,25 @@ impl Table {
         })
     }
 
+    /// The references of each file: name and record. Those of one name stay in their order.
+    pub fn refs_by_file(&self) -> Vec<Vec<(u32, u32, u32)>> {
+        let mut out = vec![Vec::new(); self.files()];
+        let mut file_of = Vec::with_capacity(self.decls());
+        (0..self.files()).for_each(|f| file_of.resize(self.file(f).decls.end.max(file_of.len()), f));
+        for name in 0..self.names() {
+            for i in self.range(NAMES, name, 3, REFS) {
+                let (what, around) = (self.word(REFS, i, 0), self.word(REFS, i, 1));
+                let place = (around & !IN_FILE) as usize;
+                let file = if around & IN_FILE != 0 { Some(place) } else { file_of.get(place).copied() };
+                match file.and_then(|f| out.get_mut(f)) {
+                    Some(refs) => refs.push((name as u32, what, around)),
+                    None => self.damage(()),
+                }
+            }
+        }
+        out
+    }
+
     pub fn decl(&self, i: usize) -> DeclRecord {
         let w = |n: usize| self.word(DECLS, i, n);
         let parent = match w(1) {
@@ -540,6 +588,42 @@ mod tests {
             b.file(language, text.as_bytes(), parsed.as_ref());
         }
         b.encode()
+    }
+
+    /// A table of copied and parsed files is the same, to the byte, as one of parsed files.
+    #[test]
+    fn copied_files_are_as_parsed() {
+        let whole = encoded();
+        let old = Table::from_memory(whole.clone()).unwrap();
+        let refs = old.refs_by_file();
+        for parsed_too in 0..=FILES.len() {
+            let mut b = Builder::new();
+            for (i, (language, text)) in FILES.iter().enumerate() {
+                if i == parsed_too {
+                    let parsed = language.and_then(|l| Extractor::default().parse(l, text.as_bytes()));
+                    b.file(*language, text.as_bytes(), parsed.as_ref());
+                } else {
+                    b.copy(&old, i, &refs[i]);
+                }
+            }
+            assert!(b.encode() == whole, "file {parsed_too} parsed");
+        }
+        // Moved: other files before it.
+        let build = |copy: bool| {
+            let mut b = Builder::new();
+            for i in (0..FILES.len()).rev() {
+                let (language, text) = FILES[i];
+                if copy {
+                    b.copy(&old, i, &refs[i]);
+                } else {
+                    let parsed = language.and_then(|l| Extractor::default().parse(l, text.as_bytes()));
+                    b.file(language, text.as_bytes(), parsed.as_ref());
+                }
+            }
+            b.encode()
+        };
+        assert!(build(true) == build(false));
+        assert!(!old.damaged());
     }
 
     #[test]
