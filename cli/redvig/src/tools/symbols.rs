@@ -136,7 +136,7 @@ impl Repository {
         let git = self.root.join(".git").exists();
         for attempt in 0..3 {
             // What stays damaged is answered from the disk.
-            let snapshot = if git && attempt < 2 { cx.snapshot(&self.root) } else { None };
+            let snapshot = if git && attempt < 2 { cx.snapshot(&self.root, b"") } else { None };
             let symbols = match Symbols::open(&self.root, snapshot.as_deref(), &stop) {
                 Ok(s) => s,
                 Err(e) if e.kind() == ErrorKind::Interrupted => return Err(e.to_string()),
