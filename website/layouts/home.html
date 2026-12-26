@@ -5,16 +5,18 @@
 {{- $trial := index hugo.Data.agent_benchmark.trials 1 }}
 {{- $new := index (where $trial.variants "id" "new") 0 }}
 {{- $none := index (where $trial.variants "id" "none") 0 }}
+{{- $series := index hugo.Data.agent_benchmark.series 0 }}
+{{- $release := index (split $series.redvig "-") 0 }}
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Who uses this?<br class="hero-break"> Your agent knows <span class="underlined">in one call.</span></h1>
         <p>redvig indexes large Git repositories for any coding agent. The agent asks for a name and gets its uses, with the function around each. It works with the agent and the model you already have.</p>
         <dl class="in-short" aria-label="Benchmarks, in short">
           <div><dt>5–10×</dt><dd>faster search for rare text than ripgrep</dd></div>
-          <div><dt>−{{ math.Round (mul 100 (sub 1.0 $new.seconds.ratio)) }}% time</dt><dd>for an agent with questions about code</dd></div>
-          <div><dt>−{{ math.Round (mul 100 (sub 1.0 $new.input_tokens.ratio)) }}% tokens</dt><dd>for the same questions</dd></div>
+          <div><dt>{{ hugo.Data.speed.worktree_s }} s</dt><dd>to the first answer in a new worktree of Kubernetes</dd></div>
+          <div><dt>{{ partial "percent.html" $series.all.seconds }} time</dt><dd>for a coding agent, over 18 tasks</dd></div>
         </dl>
-        <p class="hero-next in-short-note">With a built index. The agent numbers are from a small trial; 18 mixed tasks with 0.8.1 showed no proven gain. <a href="{{ "benchmarks/" | relURL }}">All benchmarks</a></p>
+        <p class="hero-next in-short-note">With a built index. The agent solved as many tasks as without redvig, in {{ $series.runs }} runs with {{ $release }}. There is no proven gain in tokens. <a href="{{ "benchmarks/" | relURL }}">All benchmarks</a></p>
         <div class="hero-actions">
           <a class="button button-primary" href="#install">Try it free <span aria-hidden="true">↓</span></a>
           <a class="button" href="https://github.com/jonnyzzz/redvig">Source on GitHub <span aria-hidden="true">↗</span></a>
@@ -97,7 +99,7 @@
       <div>
         <h2 id="evidence-title">The agent finishes sooner.</h2>
         <p>We gave a coding agent, Kilo with the model Inkling 2 Mini, six questions about large repositories, {{ $trial.each }} times each, with and without redvig. With it, the agent took {{ partial "change.html" $new.seconds | replaceRE " less" "" }} less time and {{ partial "change.html" $new.input_tokens | replaceRE " less" "" }} fewer input tokens, and gave the same answers.</p>
-        <p>This is a small trial, and we also used these questions to improve redvig, so they may flatter it. In an earlier test of 18 mixed tasks, redvig 0.8.1 brought no proven gain. We publish both, and are repeating the 18 tasks with 0.9.1. A first look at Claude Code and Codex, with one run each of three questions, points the same way as the small trial.</p>
+        <p>This is a small trial, and we also used these questions to improve redvig, so they may flatter it. Over 18 mixed tasks, the stricter test, redvig {{ $release }} took {{ partial "change.html" $series.all.seconds | replaceRE " less" "" }} less time, with no proven gain in tokens. The version before it, 0.8.1, showed no proven gain at all. We publish all of it. A first look at Claude Code and Codex, with one run each of three questions, points the same way as the small trial.</p>
         <a href="{{ "benchmarks/" | relURL }}">All experiments, and how to repeat them ↘</a>
       </div>
       {{ partial "trial.html" (dict "trial" $trial "variant" "new") }}

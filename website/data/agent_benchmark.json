@@ -1,6 +1,578 @@
 {
  "series": [
   {
+   "redvig": "0.9.1-g1bbb94117a02",
+   "kilo": "7.10.0",
+   "started": "2026-12-26",
+   "runs": 180,
+   "solved_p": 1.0,
+   "solved": {
+    "a": 89,
+    "b": 89
+   },
+   "each": 90,
+   "all": {
+    "seconds": {
+     "ratio": 0.91,
+     "low": 0.78,
+     "high": 0.99,
+     "noise": false
+    },
+    "turns": {
+     "ratio": 0.89,
+     "low": 0.79,
+     "high": 0.99,
+     "noise": false
+    },
+    "input_tokens": {
+     "ratio": 0.95,
+     "low": 0.79,
+     "high": 1.06,
+     "noise": true
+    },
+    "uncached": {
+     "ratio": 0.89,
+     "low": 0.72,
+     "high": 1.0,
+     "noise": false
+    },
+    "output_tokens": {
+     "ratio": 0.91,
+     "low": 0.75,
+     "high": 0.98,
+     "noise": false
+    }
+   },
+   "repositories": [
+    {
+     "name": "intellij-community",
+     "seconds": 0.78,
+     "input_tokens": 0.66
+    },
+    {
+     "name": "keycloak",
+     "seconds": 0.84,
+     "input_tokens": 0.98
+    },
+    {
+     "name": "kubernetes",
+     "seconds": 1.0,
+     "input_tokens": 1.28
+    },
+    {
+     "name": "linux",
+     "seconds": 1.05,
+     "input_tokens": 0.99
+    }
+   ],
+   "tasks": [
+    {
+     "name": "idea-catching",
+     "repository": "intellij-community",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 278.51,
+      "input_tokens": 762749,
+      "turns": 20
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 135.97,
+      "input_tokens": 558365,
+      "turns": 15
+     },
+     "seconds": {
+      "ratio": 0.49,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.73,
+      "noise": true
+     },
+     "used": 4
+    },
+    {
+     "name": "idea-notification",
+     "repository": "intellij-community",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 48.57,
+      "input_tokens": 297458,
+      "turns": 12
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 41.28,
+      "input_tokens": 239779,
+      "turns": 9
+     },
+     "seconds": {
+      "ratio": 0.85,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.81,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "idea-overloads",
+     "repository": "intellij-community",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 156.6,
+      "input_tokens": 1002074,
+      "turns": 33
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 110.83,
+      "input_tokens": 463287,
+      "turns": 13
+     },
+     "seconds": {
+      "ratio": 0.71,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.46,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "idea-rename",
+     "repository": "intellij-community",
+     "kind": "edit",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 77.5,
+      "input_tokens": 490572,
+      "turns": 14
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 93.02,
+      "input_tokens": 399565,
+      "turns": 12
+     },
+     "seconds": {
+      "ratio": 1.2,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.81,
+      "noise": true
+     },
+     "used": 4
+    },
+    {
+     "name": "idea-widgets",
+     "repository": "intellij-community",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 387.54,
+      "input_tokens": 1664083,
+      "turns": 29
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 319.88,
+      "input_tokens": 924544,
+      "turns": 20
+     },
+     "seconds": {
+      "ratio": 0.83,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.56,
+      "noise": true
+     },
+     "used": 5
+    },
+    {
+     "name": "keycloak-actions",
+     "repository": "keycloak",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 212.95,
+      "input_tokens": 808566,
+      "turns": 21
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 151.24,
+      "input_tokens": 631780,
+      "turns": 19
+     },
+     "seconds": {
+      "ratio": 0.71,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.78,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "keycloak-callers",
+     "repository": "keycloak",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 215.05,
+      "input_tokens": 946801,
+      "turns": 22
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 184.9,
+      "input_tokens": 942112,
+      "turns": 25
+     },
+     "seconds": {
+      "ratio": 0.86,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.0,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "keycloak-dialogs",
+     "repository": "keycloak",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 121.35,
+      "input_tokens": 404903,
+      "turns": 13
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 99.02,
+      "input_tokens": 533588,
+      "turns": 15
+     },
+     "seconds": {
+      "ratio": 0.82,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.32,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "keycloak-weeks",
+     "repository": "keycloak",
+     "kind": "edit",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 304.91,
+      "input_tokens": 2215625,
+      "turns": 41
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 299.15,
+      "input_tokens": 2019740,
+      "turns": 42
+     },
+     "seconds": {
+      "ratio": 0.98,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.91,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "kube-age",
+     "repository": "kubernetes",
+     "kind": "edit",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 123.41,
+      "input_tokens": 450618,
+      "turns": 16
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 147.89,
+      "input_tokens": 818708,
+      "turns": 21
+     },
+     "seconds": {
+      "ratio": 1.2,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.82,
+      "noise": true
+     },
+     "used": 2
+    },
+    {
+     "name": "kube-callers",
+     "repository": "kubernetes",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 115.77,
+      "input_tokens": 269621,
+      "turns": 9
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 88.51,
+      "input_tokens": 260443,
+      "turns": 8
+     },
+     "seconds": {
+      "ratio": 0.76,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.97,
+      "noise": true
+     },
+     "used": 0
+    },
+    {
+     "name": "kube-eof",
+     "repository": "kubernetes",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 103.76,
+      "input_tokens": 264546,
+      "turns": 10
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 101.74,
+      "input_tokens": 421123,
+      "turns": 13
+     },
+     "seconds": {
+      "ratio": 0.98,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.59,
+      "noise": true
+     },
+     "used": 0
+    },
+    {
+     "name": "kube-importers",
+     "repository": "kubernetes",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 36.32,
+      "input_tokens": 120784,
+      "turns": 6
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 41.46,
+      "input_tokens": 118234,
+      "turns": 5
+     },
+     "seconds": {
+      "ratio": 1.14,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.98,
+      "noise": true
+     },
+     "used": 1
+    },
+    {
+     "name": "kube-rename",
+     "repository": "kubernetes",
+     "kind": "edit",
+     "a": {
+      "solved": 4,
+      "runs": 5,
+      "seconds": 244.85,
+      "input_tokens": 815381,
+      "turns": 25
+     },
+     "b": {
+      "solved": 4,
+      "runs": 5,
+      "seconds": 242.49,
+      "input_tokens": 1027510,
+      "turns": 26
+     },
+     "seconds": {
+      "ratio": 0.99,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.26,
+      "noise": true
+     },
+     "used": 1
+    },
+    {
+     "name": "linux-callers",
+     "repository": "linux",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 81.01,
+      "input_tokens": 225189,
+      "turns": 9
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 85.13,
+      "input_tokens": 225052,
+      "turns": 8
+     },
+     "seconds": {
+      "ratio": 1.05,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.0,
+      "noise": true
+     },
+     "used": 3
+    },
+    {
+     "name": "linux-msleep",
+     "repository": "linux",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 44.75,
+      "input_tokens": 180571,
+      "turns": 8
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 38.06,
+      "input_tokens": 172171,
+      "turns": 7
+     },
+     "seconds": {
+      "ratio": 0.85,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 0.95,
+      "noise": true
+     },
+     "used": 0
+    },
+    {
+     "name": "linux-rename",
+     "repository": "linux",
+     "kind": "edit",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 63.64,
+      "input_tokens": 297218,
+      "turns": 11
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 72.18,
+      "input_tokens": 296833,
+      "turns": 9
+     },
+     "seconds": {
+      "ratio": 1.13,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.0,
+      "noise": true
+     },
+     "used": 2
+    },
+    {
+     "name": "linux-sysfs",
+     "repository": "linux",
+     "kind": "list",
+     "a": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 20.35,
+      "input_tokens": 216175,
+      "turns": 9
+     },
+     "b": {
+      "solved": 5,
+      "runs": 5,
+      "seconds": 24.82,
+      "input_tokens": 215843,
+      "turns": 9
+     },
+     "seconds": {
+      "ratio": 1.22,
+      "noise": true
+     },
+     "input_tokens": {
+      "ratio": 1.0,
+      "noise": true
+     },
+     "used": 0
+    }
+   ]
+  },
+  {
    "redvig": "0.8.1-g2c1ecd923f66",
    "kilo": "7.10.0",
    "started": "2026-12-25",
