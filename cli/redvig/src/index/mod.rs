@@ -35,6 +35,8 @@ const MAX_CHANGED_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The extension of the files that hold symbols, and the lock for writing them.
 const SYMBOLS: &str = "symbols";
+/// An older table of symbols, and which of its files a new shard still has: see `build::leave_base`.
+const BASE: [&str; 2] = ["base", "same"];
 const SYMBOLS_LOCK: &str = "symbols.lock";
 
 /// Files that change which files belong to the tree.
@@ -207,7 +209,8 @@ impl Snapshot {
             fs::write(store.join("root"), path_bytes(root))?;
             sweep_gone(&home.join("index"));
         }
-        let name = build::build(root, &store, newer.as_deref())?;
+        let like = if newer.is_none() { other_worktree(&home.join("index"), &store, root) } else { None };
+        let name = build::build(root, &store, newer.as_deref(), like.as_ref())?;
         let index = Index::load(root, &store, name)?
             .ok_or_else(|| io::Error::other("the index was replaced while it was read"))?;
         let changes = index.racy();
@@ -226,6 +229,42 @@ fn create_private(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
     b.create(dir)
+}
+
+/// The index that was renewed last among those of the other worktrees of a repository.
+fn other_worktree(indexes: &Path, store: &Path, root: &Path) -> Option<Index> {
+    let ours = common_git_dir(root)?;
+    let mut found: Vec<_> = fs::read_dir(indexes)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|other| other != store)
+        .filter_map(|other| {
+            let root = bytes_path(&fs::read(other.join("root")).ok()?);
+            let current = other.join("current");
+            let time = fs::metadata(&current).and_then(|m| m.modified()).ok()?;
+            (common_git_dir(&root)? == ours).then_some((time, root, other))
+        })
+        .collect();
+    found.sort_by_key(|f| std::cmp::Reverse(f.0));
+    found.into_iter().find_map(|(_, root, other)| {
+        let name = fs::read_to_string(other.join("current")).ok()?;
+        Index::load(&root, &other, name).ok().flatten()
+    })
+}
+
+/// The `.git` directory that all worktrees of a repository share.
+fn common_git_dir(root: &Path) -> Option<PathBuf> {
+    let git = root.join(".git");
+    let dir = match fs::read_to_string(&git) {
+        Ok(text) => {
+            let dir = root.join(text.trim().strip_prefix("gitdir: ")?);
+            let common = fs::read_to_string(dir.join("commondir")).ok()?;
+            dir.join(common.trim())
+        }
+        Err(_) => git,
+    };
+    fs::canonicalize(dir).ok()
 }
 
 /// Deletes the indexes of repositories that are gone.
@@ -353,14 +392,23 @@ impl Index {
         self.shards.get(self.shard_of(file)).map_or(&[], |s| s.content(offset, len))
     }
 
+    fn shard_path(&self, shard: usize) -> PathBuf {
+        self.store.join(shard_name(self.manifest.shard(shard).id))
+    }
+
     /// The file with the symbols of a shard.
     pub fn symbols_path(&self, shard: usize) -> PathBuf {
-        self.store.join(shard_name(self.manifest.shard(shard).id)).with_extension(SYMBOLS)
+        self.shard_path(shard).with_extension(SYMBOLS)
+    }
+
+    /// An older table and the numbers of the files in it, for a shard without symbols.
+    pub fn base_paths(&self, shard: usize) -> [PathBuf; 2] {
+        BASE.map(|e| self.shard_path(shard).with_extension(e))
     }
 
     /// Whether a shard still belongs to the index on the disk.
     pub fn has_shard(&self, shard: usize) -> bool {
-        self.store.join(shard_name(self.manifest.shard(shard).id)).exists()
+        self.shard_path(shard).exists()
     }
 
     /// One process at a time writes symbols. This is not the lock of the text
