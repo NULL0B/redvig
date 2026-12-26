@@ -260,3 +260,9 @@ pre { margin: 0; padding: 12px 14px; border-radius: 5px; background: var(--soft)
 .does li { padding: 4px 10px; border: 1px solid #CFC1B5; border-radius: 5px; background: #FFFDF9; font-size: 14px; font-weight: 700; }
 .speed .figure { margin: 0; color: var(--ink); font-size: clamp(34px, 3.6vw, 52px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
 #speed .example { margin-top: 32px; }
+.in-short { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0 0; }
+.in-short div { padding-top: 10px; border-top: 2px solid var(--action); }
+.in-short dt { font-size: clamp(21px, 2.1vw, 30px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+.in-short dd { margin: 5px 0 0; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.hero .in-short-note { margin-top: 10px; font-size: 14px; }
+@media (max-width: 420px) { .in-short { gap: 10px; } .in-short dt { font-size: 16px; } .in-short dd { font-size: 13px; } }

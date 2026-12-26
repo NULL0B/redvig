@@ -2,19 +2,28 @@
   <script src="{{ "assets/copy.js" | relURL }}?v={{ readFile "static/assets/copy.js" | md5 | truncate 10 "" }}" defer></script>
 {{ end }}
 {{ define "main" }}
+{{- $trial := index hugo.Data.agent_benchmark.trials 1 }}
+{{- $new := index (where $trial.variants "id" "new") 0 }}
+{{- $none := index (where $trial.variants "id" "none") 0 }}
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Who uses this?<br class="hero-break"> Your agent knows <span class="underlined">in one call.</span></h1>
         <p>redvig indexes large Git repositories for any coding agent. The agent asks for a name and gets its uses, with the function around each. It works with the agent and the model you already have.</p>
-        <ul class="does" aria-label="What redvig finds">
-          <li>Text and regex</li><li>Uses and callers</li><li>Implementations</li><li>Declarations</li><li>Code patterns</li><li>File outlines</li><li>Packages</li>
-        </ul>
-        <p class="hero-next"><a href="#code">What each one does</a>, in {{ len hugo.Data.languages.symbols }} languages. Text search works in any language.</p>
+        <dl class="in-short" aria-label="Benchmarks, in short">
+          <div><dt>5–10×</dt><dd>faster search for rare text than ripgrep</dd></div>
+          <div><dt>−{{ math.Round (mul 100 (sub 1.0 $new.seconds.ratio)) }}% time</dt><dd>for an agent with questions about code</dd></div>
+          <div><dt>−{{ math.Round (mul 100 (sub 1.0 $new.input_tokens.ratio)) }}% tokens</dt><dd>for the same questions</dd></div>
+        </dl>
+        <p class="hero-next in-short-note">With a built index. The agent numbers are from a small trial; 18 mixed tasks with 0.8.1 showed no proven gain. <a href="{{ "benchmarks/" | relURL }}">All benchmarks</a></p>
         <div class="hero-actions">
           <a class="button button-primary" href="#install">Try it free <span aria-hidden="true">↓</span></a>
           <a class="button" href="https://github.com/jonnyzzz/redvig">Source on GitHub <span aria-hidden="true">↗</span></a>
         </div>
         <p class="hero-next">Free for personal use, with an open-source core. Built by <a href="https://jonnyzzz.com">Eugene Petrenko</a>.</p>
+        <ul class="does" aria-label="What redvig finds">
+          <li>Text and regex</li><li>Uses and callers</li><li>Implementations</li><li>Declarations</li><li>Code patterns</li><li>File outlines</li><li>Packages</li>
+        </ul>
+        <p class="hero-next"><a href="#code">What each one does</a>, in {{ len hugo.Data.languages.symbols }} languages. Text search works in any language.</p>
       </div>
       <nav class="paths" aria-label="Other ways to start">
         <a href="#pilot"><strong>For companies</strong><span>A paid pilot on your own code, measured on your tasks.</span><em>Run a pilot ↓</em></a>
@@ -24,9 +33,6 @@
       {{ partial "hero-cases.html" . }}
     </section>
 {{- $speed := hugo.Data.speed }}
-{{- $trial := index hugo.Data.agent_benchmark.trials 1 }}
-{{- $new := index (where $trial.variants "id" "new") 0 }}
-{{- $none := index (where $trial.variants "id" "none") 0 }}
     <section class="workflows wrap" id="speed" aria-labelledby="speed-title">
       <h2 id="speed-title">Speed you can see.</h2>
       <p class="section-lede">An agent searches again and again. In the whole Linux kernel, a search takes less than a tenth of a second.</p>
