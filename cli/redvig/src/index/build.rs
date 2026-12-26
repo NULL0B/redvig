@@ -101,12 +101,15 @@ fn is_racy(s: &Stat) -> bool {
 /// The files of a new shard: an old one to keep, or a run to write.
 enum Plan {
     Keep(usize),
+    /// The files that a shard of another worktree has too, by their paths.
+    Share(usize, std::ops::Range<usize>),
     Write(std::ops::Range<usize>),
 }
 
 /// Writes a new index into `store` and returns the name of its manifest. The
-/// caller holds the lock.
-pub fn build(root: &Path, store: &Path, old: Option<&Index>) -> io::Result<String> {
+/// caller holds the lock. Without an old index, `like` is that of another
+/// worktree: shards with the same files and contents are taken from it.
+pub fn build(root: &Path, store: &Path, old: Option<&Index>, like: Option<&Index>) -> io::Result<String> {
     let before = signature(root, &[]);
     let Walk { mut dirs, mut files } = walk(root, root);
     let hidden = |path: &Vec<u8>| files.binary_search_by(|f| order(&f.0, path)).is_err();
@@ -132,13 +135,18 @@ pub fn build(root: &Path, store: &Path, old: Option<&Index>) -> io::Result<Strin
     }
 
     let reuse = reusable(old, &files);
-    let plans = plan(old, &files, &reuse);
+    let plans = if old.is_none() && let Some(like) = like { plan_like(like, &files) } else { plan(old, &files, &reuse) };
     let written: Vec<(ShardRecord, Vec<u32>, Vec<(u32, u64, u64)>)> = plans
         .par_iter()
         .with_max_len(1)
         .map(|plan| match (plan, old) {
             (Plan::Keep(s), Some(old)) => Ok(keep(old, *s)),
             (Plan::Keep(_), None) => Err(io::Error::other("nothing to keep")),
+            (Plan::Share(s, range), _) => {
+                let files = &files[range.clone()];
+                let shared = like.and_then(|like| share(root, store, like, *s, files));
+                shared.map_or_else(|| write(root, store, None, files, &reuse[range.clone()]), Ok)
+            }
             (Plan::Write(range), _) => write(root, store, old, &files[range.clone()], &reuse[range.clone()]),
         })
         .collect::<io::Result<_>>()?;
@@ -202,41 +210,105 @@ fn reusable(old: Option<&Index>, files: &[Found]) -> Vec<Option<u32>> {
 /// a change touches only its own shard.
 fn plan(old: Option<&Index>, files: &[Found], reuse: &[Option<u32>]) -> Vec<Plan> {
     let mut plans = Vec::new();
-    let split = |range: std::ops::Range<usize>, plans: &mut Vec<Plan>| {
-        let (mut start, mut size) = (range.start, 0);
-        for i in range.clone() {
-            size += if files[i].1.size > MAX_STORED { 0 } else { files[i].1.size };
-            if size >= SHARD {
-                plans.push(Plan::Write(start..i + 1));
-                (start, size) = (i + 1, 0);
-            }
-        }
-        if start < range.end {
-            plans.push(Plan::Write(start..range.end));
-        }
-    };
     let Some(old) = old.filter(|o| o.manifest.shards > 0) else {
-        split(0..files.len(), &mut plans);
+        split(files, 0..files.len(), &mut plans);
         return plans;
     };
-    let mut start = 0;
-    for s in 0..old.manifest.shards {
+    for (s, range) in ranges(old, files).into_iter().enumerate() {
         let run = shard_files(old, s);
+        let same = range.len() == run.len() && reuse[range.clone()].iter().zip(run).all(|(r, i)| *r == Some(i as u32));
+        if same && !range.is_empty() {
+            plans.push(Plan::Keep(s));
+        } else {
+            split(files, range, &mut plans);
+        }
+    }
+    plans
+}
+
+/// Divides the files as the index of another worktree does.
+fn plan_like(like: &Index, files: &[Found]) -> Vec<Plan> {
+    let m = &like.manifest;
+    let mut plans = Vec::new();
+    if m.shards == 0 {
+        split(files, 0..files.len(), &mut plans);
+    }
+    for (s, range) in ranges(like, files).into_iter().enumerate() {
+        let run = shard_files(like, s);
+        // The sizes tell most differences without reading anything.
+        let same = |(f, i): (&Found, usize)| {
+            (f.2 ^ m.flags(i)) & (LINK | SPECIAL) == 0 && (f.2 & LINK != 0 || f.1.size == m.stat(i).size) && m.path(i) == f.0
+        };
+        if !range.is_empty() && range.len() == run.len() && files[range.clone()].iter().zip(run).all(same) {
+            plans.push(Plan::Share(s, range));
+        } else {
+            split(files, range, &mut plans);
+        }
+    }
+    plans
+}
+
+/// The files that belong into the range of paths of each shard of an index.
+fn ranges(old: &Index, files: &[Found]) -> Vec<std::ops::Range<usize>> {
+    let mut start = 0;
+    let one = |s: usize| {
         let end = if s + 1 == old.manifest.shards {
             files.len()
         } else {
-            let next = old.manifest.path(run.end);
+            let next = old.manifest.path(shard_files(old, s).end);
             start + files[start..].partition_point(|f| order(&f.0, &next).is_lt())
         };
-        let same = end - start == run.len() && reuse[start..end].iter().zip(run).all(|(r, i)| *r == Some(i as u32));
-        if same && end > start {
-            plans.push(Plan::Keep(s));
-        } else {
-            split(start..end, &mut plans);
+        std::mem::replace(&mut start, end)..end
+    };
+    (0..old.manifest.shards).map(one).collect()
+}
+
+/// Divides new files by their size.
+fn split(files: &[Found], range: std::ops::Range<usize>, plans: &mut Vec<Plan>) {
+    let (mut start, mut size) = (range.start, 0);
+    for i in range.clone() {
+        size += if files[i].1.size > MAX_STORED { 0 } else { files[i].1.size };
+        if size >= SHARD {
+            plans.push(Plan::Write(start..i + 1));
+            (start, size) = (i + 1, 0);
         }
-        start = end;
     }
-    plans
+    if start < range.end {
+        plans.push(Plan::Write(start..range.end));
+    }
+}
+
+/// Takes a shard of another worktree, with its symbols, when each file has the
+/// same bytes here. A link: index files never change, and each index deletes its own name.
+fn share(root: &Path, store: &Path, like: &Index, s: usize, files: &[Found]) -> Option<Written> {
+    let m = &like.manifest;
+    let mut content = Vec::new();
+    for ((path, _, found), i) in files.iter().zip(shard_files(like, s)) {
+        if found & LINK != 0 {
+            continue;
+        }
+        content.clear();
+        read(&join(root, path), &mut content).ok()?;
+        let (len, binary) = stored(&content);
+        if m.flags(i) & LIVE != 0 || m.flags(i) & BINARY != binary || content[..len] != *like.content(i) {
+            return None;
+        }
+    }
+    let id = new_id();
+    let to = store.join(shard_name(id));
+    fs::hard_link(like.shard_path(s), &to).ok()?;
+    // Symbols that are not there yet are built when a query needs them.
+    let _ = fs::hard_link(like.symbols_path(s), to.with_extension(SYMBOLS));
+    let (_, ends, contents) = keep(like, s);
+    Some((ShardRecord { id, end_chunk: 0 }, ends, contents))
+}
+
+/// How much of a file is stored, and `BINARY` when that is only the part up to its first NUL byte.
+fn stored(content: &[u8]) -> (usize, u32) {
+    match content.iter().position(|c| *c == 0) {
+        Some(nul) if utf16(content).is_none() => (nul + 1, BINARY),
+        _ => (content.len(), 0),
+    }
 }
 
 /// The files of an old shard.

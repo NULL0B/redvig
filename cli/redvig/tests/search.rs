@@ -601,3 +601,61 @@ fn mcp_runs_the_same_commands() {
     drop(stdin);
     assert!(child.wait().unwrap().success());
 }
+
+/// A new worktree takes from the index of another one what is the same, and nothing else.
+#[cfg(unix)]
+#[test]
+fn a_worktree_shares_the_index() {
+    use std::os::unix::fs::MetadataExt;
+    let repo = Repo::new("worktree");
+    // Several shards: one with a difference, others without.
+    for i in 0..48 {
+        repo.write(&format!("big/{i:02}.rs"), &format!("fn big{i}() {{}}\n{}", "// needle in much text\n".repeat(50_000)));
+    }
+    assert!(repo.ok(&["def", "big3"]).contains("big/03.rs"));
+    let copy = |name: &str| {
+        let to = Repo { base: repo.base.clone(), root: repo.base.join(name) };
+        assert!(Command::new("cp").arg("-R").arg(&repo.root).arg(&to.root).status().unwrap().success());
+        fs::remove_dir_all(to.root.join(".git")).unwrap();
+        repo.write(&format!(".git/worktrees/{name}/commondir"), "../..\n");
+        to.write(".git", &format!("gitdir: {}\n", repo.root.join(".git/worktrees").join(name).display()));
+        // Files written a moment ago count as changed, and enough of them renew the index.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::mem::ManuallyDrop::new(to)
+    };
+    let links = |name: &str, extension: &str| {
+        let indexes = fs::read_dir(repo.base.join("home/.redvig/index")).unwrap().flatten().map(|e| e.path());
+        let store = indexes.into_iter().find(|p| p.file_name().unwrap().to_str().unwrap().starts_with(&format!("{name}-"))).unwrap();
+        let files = fs::read_dir(store).unwrap().flatten().map(|e| e.path());
+        let files: Vec<_> = files.filter(|p| p.extension().is_some_and(|e| e == extension)).collect();
+        (files.iter().filter(|p| fs::metadata(p).unwrap().nlink() > 1).count(), files.len())
+    };
+    let same = |tree: &Repo| {
+        for args in [&["rg", "-c", "needle"][..], &["rg", "--files", "--hidden"], &["def", "big3"], &["def", "changed"], &["refs", "foo"]] {
+            let (index, disk) = (tree.run(args), tree.on_disk(args));
+            assert_eq!(String::from_utf8_lossy(&index.stdout), String::from_utf8_lossy(&disk.stdout), "{args:?}");
+        }
+    };
+    let equal = copy("equal");
+    same(&equal);
+    let (shared, all) = links("equal", "shard");
+    assert!(shared == all && all > 2, "{shared} of {all}");
+    assert_eq!(links("equal", "symbols"), (all, all));
+
+    // The same size and another content, and a new file.
+    let other = copy("other");
+    let text = fs::read_to_string(other.root.join("big/05.rs")).unwrap();
+    other.write("big/05.rs", &text.replacen("needle", "noodle", 1));
+    other.write("src/new.rs", "fn changed() { foo() }\n");
+    same(&other);
+    assert_eq!(other.ok(&["rg", "-l", "noodle"]), "big/05.rs\n");
+    let (shared, all) = links("other", "shard");
+    assert!(shared > 0 && shared < all, "{shared} of {all}");
+
+    // Each index is on its own: neither a change nor a deletion reaches the other.
+    repo.write("src/lib.rs", "pub fn changed() {}\n");
+    same(&repo);
+    repo.ok(&["index", "clear"]);
+    same(&equal);
+    same(&other);
+}
