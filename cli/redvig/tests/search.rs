@@ -35,6 +35,8 @@ fn ripgrep() -> PathBuf {
 struct Repo {
     base: PathBuf,
     root: PathBuf,
+    /// `REDVIG_JOURNAL`.
+    journal: &'static str,
 }
 
 impl Drop for Repo {
@@ -50,7 +52,7 @@ impl Repo {
         fs::create_dir_all(base.join("home")).unwrap();
         fs::create_dir_all(base.join("repo/.git/info")).unwrap();
         let base = if cfg!(windows) { base } else { fs::canonicalize(base).unwrap() };
-        let repo = Repo { root: base.join("repo"), base };
+        let repo = Repo { root: base.join("repo"), base, journal: "0" };
         repo.write(".git/HEAD", "ref: refs/heads/main\n");
         repo.write(".git/config", "needle in the git directory\n");
         repo.write(".gitignore", "*.log\n/build/\n.cache\n!.keep\n");
@@ -87,6 +89,7 @@ impl Repo {
         let home = self.base.join("home");
         c.current_dir(self.root.join(dir)).env("HOME", &home).env("USERPROFILE", &home);
         c.env_remove("XDG_CONFIG_HOME").env_remove("RIPGREP_CONFIG_PATH").env_remove("REDVIG_NO_INDEX");
+        c.env("REDVIG_JOURNAL", self.journal);
         c.stdin(Stdio::null());
         c
     }
@@ -209,7 +212,45 @@ fn rg_prints_what_ripgrep_prints() {
 /// does not use the index.
 #[test]
 fn answers_follow_the_disk() {
-    let repo = Repo::new("fresh");
+    follow_the_disk(&Repo::new("fresh"));
+}
+
+/// The same when the change journal of macOS says what to compare, as it does in very large repositories.
+#[cfg(target_os = "macos")]
+#[test]
+fn answers_follow_the_journal() {
+    let mut repo = Repo::new("journal");
+    repo.journal = "always";
+    follow_the_disk(&repo);
+    // Two directories change places: the journal names only the directories. The files keep their time stamps.
+    repo.write("left/in/same.txt", "needle left\n");
+    repo.write("right/in/same.txt", "needle right\n");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    repo.ok(&["rg", "-l", "needle"]);
+    for _ in 0..2 {
+        for (from, to) in [("left", "other"), ("right", "left"), ("other", "right")] {
+            fs::rename(repo.root.join(from), repo.root.join(to)).unwrap();
+        }
+        let (index, disk) = (repo.run(&["rg", "needle", "left", "right"]), repo.on_disk(&["rg", "needle", "left", "right"]));
+        assert_eq!(String::from_utf8_lossy(&index.stdout), String::from_utf8_lossy(&disk.stdout));
+    }
+    // An edit right before each query: none may come too late.
+    for i in 0..40 {
+        let file = format!("src/quick{}.txt", i % 7);
+        repo.write(&file, &format!("quick number{i}\n"));
+        assert_eq!(repo.ok(&["rg", "-l", &format!("number{i}$")]), format!("{file}\n"));
+    }
+    let store = fs::read_dir(repo.base.join("home/.redvig/index")).unwrap().next().unwrap().unwrap().path();
+    let names: Vec<String> = fs::read_dir(&store).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    assert!(names.iter().any(|n| n == "seen"), "the journal was not used: {names:?}");
+    assert!(!names.iter().any(|n| n.starts_with("mark")), "{names:?}");
+    // What is damaged is not used.
+    fs::write(store.join("seen"), "redvig-seen-1\n").unwrap();
+    repo.write("src/quick0.txt", "after the damage\n");
+    assert_eq!(repo.ok(&["rg", "-l", "after the damage"]), "src/quick0.txt\n");
+}
+
+fn follow_the_disk(repo: &Repo) {
     let check = |what: &str| {
         // One directory first: it compares only itself with the disk, and must not rely on a query for all.
         for args in [
@@ -614,7 +655,7 @@ fn a_worktree_shares_the_index() {
     }
     assert!(repo.ok(&["def", "big3"]).contains("big/03.rs"));
     let copy = |name: &str| {
-        let to = Repo { base: repo.base.clone(), root: repo.base.join(name) };
+        let to = Repo { base: repo.base.clone(), root: repo.base.join(name), journal: "0" };
         assert!(Command::new("cp").arg("-R").arg(&repo.root).arg(&to.root).status().unwrap().success());
         fs::remove_dir_all(to.root.join(".git")).unwrap();
         repo.write(&format!(".git/worktrees/{name}/commondir"), "../..\n");
