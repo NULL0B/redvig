@@ -7,6 +7,8 @@
 //! much, the affected shards are written anew.
 
 mod build;
+#[cfg(target_os = "macos")]
+mod journal;
 pub mod manifest;
 pub mod shard;
 pub mod trigram;
@@ -14,9 +16,10 @@ pub mod trigram;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+#[cfg(target_os = "macos")]
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use memmap2::Mmap;
 use rayon::prelude::*;
@@ -152,7 +155,10 @@ pub struct Changes {
     /// Path, and `SHOWN`.
     pub dirs_added: Vec<(Vec<u8>, u32)>,
     /// Directories that must be listed again by each query.
-    dirs_changed: usize,
+    dirs_changed: Vec<u32>,
+    /// Files with more than one name: the journal can report a change under the other name.
+    #[cfg(target_os = "macos")]
+    linked: Vec<u32>,
     /// The rules changed, so the set of files must be computed anew.
     rewalk: bool,
 }
@@ -161,7 +167,7 @@ impl Changes {
     fn too_many(&self) -> bool {
         let files = self.files.len() + self.added.len();
         let bytes: u64 = self.files.values().flatten().chain(self.added.iter().map(|a| &a.1)).map(|s| s.size).sum();
-        self.rewalk || files.max(self.dirs_changed) > MAX_CHANGES || bytes > MAX_CHANGED_BYTES
+        self.rewalk || files.max(self.dirs_changed.len()) > MAX_CHANGES || bytes > MAX_CHANGED_BYTES
     }
 }
 
@@ -348,6 +354,70 @@ fn signature(root: &Path, rules: &[Vec<u8>]) -> u64 {
     u64::from_le_bytes(hash.finalize()[..8].try_into().unwrap_or_default())
 }
 
+/// With fewer files than this, macOS knows the state of all of them, and asking is quick.
+#[cfg(target_os = "macos")]
+const JOURNAL_FILES: usize = 150_000;
+/// Reading a million events takes about 0.1 s.
+#[cfg(target_os = "macos")]
+const JOURNAL_STEP: u64 = 100_000;
+/// After this many seconds, a query compares all files with the disk again.
+#[cfg(target_os = "macos")]
+const JOURNAL_TRUST: u64 = 600;
+
+/// How an index differed from the disk at a moment of the journal.
+#[cfg(target_os = "macos")]
+struct Seen {
+    index: String,
+    moment: journal::Moment,
+    /// When all files were compared, in seconds.
+    compared: u64,
+    /// By their number in the manifest, sorted.
+    dirs: Vec<u32>,
+    files: Vec<u32>,
+}
+
+#[cfg(target_os = "macos")]
+impl Seen {
+    const MAGIC: &str = "redvig-seen-1";
+
+    fn fits(&self, now: &journal::Moment) -> bool {
+        let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        self.moment.journal == now.journal
+            && self.moment.root == now.root
+            && self.moment.event <= now.event
+            && time.checked_sub(self.compared).is_some_and(|age| age < JOURNAL_TRUST)
+    }
+
+    fn write(&self, path: &Path) -> io::Result<()> {
+        let list = |v: &[u32]| v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ");
+        let j: String = self.moment.journal.iter().map(|b| format!("{b:02x}")).collect();
+        let [dev, ino] = self.moment.root;
+        let (event, compared) = (self.moment.event, self.compared);
+        let text = format!(
+            "{}\n{}\n{j}\n{dev} {ino} {event} {compared}\n{}\n{}\nend\n",
+            Self::MAGIC, self.index, list(&self.dirs), list(&self.files)
+        );
+        let new = path.with_extension(format!("{}-{}", std::process::id(), new_id()));
+        fs::write(&new, text)?;
+        fs::rename(&new, path)
+    }
+
+    fn read(path: &Path) -> Option<Seen> {
+        let text = fs::read_to_string(path).ok()?;
+        let lines: Vec<&str> = text.split('\n').collect();
+        let [Self::MAGIC, index, journal, numbers, dirs, files, "end", ""] = lines[..] else { return None };
+        let mut id = [0; 16];
+        for (i, b) in id.iter_mut().enumerate() {
+            *b = u8::from_str_radix(journal.get(i * 2..i * 2 + 2)?, 16).ok()?;
+        }
+        let list = |s: &str| s.split_whitespace().map(|n| n.parse::<u32>().ok()).collect::<Option<Vec<_>>>();
+        let numbers: Vec<u64> = numbers.split(' ').map(|n| n.parse().ok()).collect::<Option<_>>()?;
+        let [dev, ino, event, compared] = numbers[..] else { return None };
+        let moment = journal::Moment { journal: id, root: [dev, ino], event };
+        Some(Seen { index: index.into(), moment, compared, dirs: list(dirs)?, files: list(files)? })
+    }
+}
+
 impl Index {
     /// `None` when a newer index replaced this one while it was opened.
     fn load(root: &Path, store: &Path, name: String) -> io::Result<Option<Index>> {
@@ -435,10 +505,93 @@ impl Index {
     /// Compares a directory and all below it with the disk; everything when it is empty.
     fn changes(&self, within: &[u8]) -> Changes {
         let m = &self.manifest;
+        #[cfg(target_os = "macos")]
+        if let Some(changes) = self.changes_by_journal(m.files_below(within).len()) {
+            return changes;
+        }
         let top = m.find_dir(within).filter(|_| !within.is_empty());
         // What the index does not know, or where the rules above differ, needs the whole comparison.
-        let Some(top) = top.filter(|i| self.same_rules_above(*i)) else { return self.changes_in(0..m.dirs, 0..m.files, None) };
-        self.changes_in(m.dirs_below(within), m.files_below(within), Some(top))
+        let Some(top) = top.filter(|i| self.same_rules_above(*i)) else { return self.changes_in((0..m.dirs).into_par_iter(), (0..m.files).into_par_iter(), None) };
+        self.changes_in(m.dirs_below(within).into_par_iter(), m.files_below(within).into_par_iter(), Some(top))
+    }
+
+    /// Compares everything with the disk, but looks only at what the journal of macOS names: see `journal`. The first
+    /// query looks at all, and from then on `seen` has the moment and what differed. `None`: this is not the way to do it.
+    #[cfg(target_os = "macos")]
+    fn changes_by_journal(&self, asked: usize) -> Option<Changes> {
+        match std::env::var("REDVIG_JOURNAL").as_deref() {
+            Ok("0") => return None,
+            Ok("always") => {}
+            _ if asked < JOURNAL_FILES => return None,
+            _ => {}
+        }
+        let m = &self.manifest;
+        // Before anything is looked at: what happens meanwhile is asked for again next time.
+        let now = journal::now(&self.root, &self.store)?;
+        let path = self.store.join("seen");
+        let old = Seen::read(&path).filter(|s| s.index == self.name && s.fits(&now));
+        if let Some(mut seen) = old
+            && let Some(events) = journal::since(&self.root, &self.store, &seen.moment)
+            && self.add_events(&events, &mut seen)
+        {
+            let changes = self.changes_in(seen.dirs.par_iter().map(|i| *i as usize), seen.files.par_iter().map(|i| *i as usize), None);
+            // So that the next query has less to read.
+            if now.event.wrapping_sub(seen.moment.event) > JOURNAL_STEP || events.len() > MAX_CHANGES {
+                let _ = Seen { moment: now, ..self.seen(&changes, &seen) }.write(&path);
+            }
+            return Some(changes);
+        }
+        let changes = self.changes_in((0..m.dirs).into_par_iter(), (0..m.files).into_par_iter(), None);
+        if !changes.too_many() {
+            let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+            let new = Seen { index: self.name.clone(), moment: now, compared: time, dirs: Vec::new(), files: Vec::new() };
+            let _ = self.seen(&changes, &new).write(&path);
+        }
+        Some(changes)
+    }
+
+    /// What differs from the index: all that the next query must look at, besides new events.
+    #[cfg(target_os = "macos")]
+    fn seen(&self, changes: &Changes, like: &Seen) -> Seen {
+        let mut dirs: Vec<u32> = changes.dirs_changed.iter().chain(&changes.dirs_gone).copied().collect();
+        dirs.sort_unstable();
+        dirs.dedup();
+        let mut files: Vec<u32> = changes.files.keys().chain(&changes.linked).copied().collect();
+        files.sort_unstable();
+        files.dedup();
+        Seen { index: self.name.clone(), dirs, files, ..*like }
+    }
+
+    /// Adds what the events name: the entry, the directory that has it, and all below it when that can differ.
+    /// `false` when it is not clear what they name.
+    #[cfg(target_os = "macos")]
+    fn add_events(&self, events: &[journal::Event], seen: &mut Seen) -> bool {
+        let m = &self.manifest;
+        let (mut dirs, mut files): (HashSet<u32>, HashSet<u32>) = (seen.dirs.iter().copied().collect(), seen.files.iter().copied().collect());
+        for (path, below) in events {
+            // The signature covers what matters in `.git`.
+            if path.starts_with(b".git/") {
+                continue;
+            }
+            let (file, dir) = (m.find_file(path), m.find_dir(path));
+            // The journal could spell such a name in another way than the index.
+            if file.is_none() && dir.is_none() && !path.is_ascii() {
+                return false;
+            }
+            files.extend(file.map(|i| i as u32));
+            dirs.extend(dir.map(|i| i as u32));
+            let parent = path.iter().rposition(|b| *b == b'/').map_or(&b""[..], |at| &path[..at]);
+            dirs.extend(m.find_dir(parent).map(|i| i as u32));
+            if *below {
+                files.extend(m.files_below(path).map(|i| i as u32));
+                dirs.extend(m.dirs_below(path).map(|i| i as u32));
+            }
+        }
+        // In the order of the paths, as `changes_in` expects them.
+        (seen.dirs, seen.files) = (dirs.into_iter().collect(), files.into_iter().collect());
+        seen.dirs.sort_unstable();
+        seen.files.sort_unstable();
+        true
     }
 
     /// Whether the ignore files in the directories above this one are as recorded: they decide about files in it.
@@ -472,11 +625,18 @@ impl Index {
     }
 
     /// Compares these directories and files with the disk, and `top` if it is not one of the directories.
-    fn changes_in(&self, dirs: Range<usize>, files: Range<usize>, top: Option<usize>) -> Changes {
+    fn changes_in(
+        &self,
+        dirs: impl IndexedParallelIterator<Item = usize>,
+        files: impl IndexedParallelIterator<Item = usize>,
+        top: Option<usize>,
+    ) -> Changes {
         let m = &self.manifest;
         if signature(&self.root, &m.rules()) != m.signature {
             return Changes { rewalk: true, ..Default::default() };
         }
+        #[cfg(target_os = "macos")]
+        let linked = Mutex::new(Vec::new());
         // Per entry: `None` as recorded, `Some(None)` gone, `Some(Some)` changed.
         let (dirs, files) = rayon::join(
             || {
@@ -487,7 +647,7 @@ impl Index {
                     }
                     _ => Some((i, false)),
                 };
-                let mut found: Vec<_> = dirs.into_par_iter().with_min_len(64).filter_map(check).collect();
+                let mut found: Vec<_> = dirs.with_min_len(64).filter_map(check).collect();
                 // Above all others, so it comes first.
                 top.and_then(check).into_iter().for_each(|t| found.insert(0, t));
                 found
@@ -498,20 +658,28 @@ impl Index {
                     let flags = m.flags(i);
                     match fs::symlink_metadata(self.root.join(bytes_path(buf))) {
                         Ok(meta) if !meta.is_dir() && kind(&meta) == flags & (manifest::LINK | manifest::SPECIAL) => {
+                            #[cfg(target_os = "macos")]
+                            if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
+                                linked.lock().unwrap_or_else(|e| e.into_inner()).push(i as u32);
+                            }
                             let s = stat(&meta);
                             (s != m.stat(i) || flags & manifest::RACY != 0).then_some((i as u32, Some(s)))
                         }
                         _ => Some((i as u32, None)),
                     }
                 };
-                files.into_par_iter().with_min_len(64).map_init(Vec::new, check).flatten().collect::<Vec<_>>()
+                files.with_min_len(64).map_init(Vec::new, check).flatten().collect::<Vec<_>>()
             },
         );
         let mut out = Changes { files: files.into_iter().collect(), ..Default::default() };
+        #[cfg(target_os = "macos")]
+        {
+            out.linked = linked.into_inner().unwrap_or_else(|e| e.into_inner());
+        }
         out.rewalk = out.files.keys().any(|i| IGNORE_FILES.contains(&m.file_name(*i as usize)));
         dirs.iter().filter(|d| !d.1).for_each(|d| self.gone(d.0, &mut out));
         let changed: Vec<usize> = dirs.iter().filter(|d| d.1).map(|d| d.0).collect();
-        out.dirs_changed = changed.len();
+        out.dirs_changed = changed.iter().map(|i| *i as u32).collect();
         if out.too_many() {
             return out;
         }
