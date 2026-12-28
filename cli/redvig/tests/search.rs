@@ -250,6 +250,24 @@ fn answers_follow_the_journal() {
     assert_eq!(repo.ok(&["rg", "-l", "after the damage"]), "src/quick0.txt\n");
 }
 
+/// The journal names real paths. A home directory behind a link must not make each command wait for one that never comes.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_journal_answers_behind_a_link() {
+    let repo = Repo::new("journal-link");
+    std::os::unix::fs::symlink(repo.base.join("home"), repo.base.join("link")).unwrap();
+    let run = || {
+        let mut c = repo.command(&redvig(), "");
+        let start = std::time::Instant::now();
+        let o = c.env("REDVIG_JOURNAL", "always").env("HOME", repo.base.join("link")).args(["rg", "-l", "needle one"]).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&o.stdout), "README.md\n");
+        start.elapsed()
+    };
+    let times: Vec<_> = (0..8).map(|_| run()).collect();
+    // Without an answer of the journal, each but the first two takes 0.8 seconds.
+    assert!(times.iter().skip(2).min().unwrap().as_millis() < 600, "{times:?}");
+}
+
 fn follow_the_disk(repo: &Repo) {
     let check = |what: &str| {
         // One directory first: it compares only itself with the disk, and must not rely on a query for all.
