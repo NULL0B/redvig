@@ -432,6 +432,22 @@ fn def_follows_the_imports_of_each_language() {
     assert_eq!(def(java, "close(shop")[0], "kt/shop/shop.kt [imported]");
     assert_eq!(def(java, "Shop shop")[0], "kt/shop/shop.kt [imported]");
 
+    // C#: a namespace sees what is around it, `using` opens another one, and a file can have several.
+    repo.write("cs/Shop.cs", "using Acme.Goods;\nusing Cost = Acme.Money.Price;\nnamespace Acme.Shop.Web;\n\n[Old] [property: Marked(1)]\nclass Till { Item item; Base b; Cost cost; Far far; void Old() { } }\n");
+    repo.write("cs/Goods.cs", "namespace Acme.Goods { public class Item { } }\nnamespace Acme.Other { public class Item { } class Far { } }\n");
+    repo.write("cs/Base.cs", "namespace Acme.Shop { class Base { } class OldAttribute : Attribute { } class MarkedAttribute { } }\n");
+    repo.write("cs/Price.cs", "namespace Acme.Money;\nclass Price { }\n#if NET\nclass Tax { }\n#else\nclass OldTax { Old old; Item item; }\n#endif\n");
+    let till = "cs/Shop.cs";
+    assert_eq!(def(till, "Item item"), ["cs/Goods.cs [wildcard import]", "cs/Goods.cs [elsewhere]"]);
+    assert_eq!(def(till, "Base b"), ["cs/Base.cs [same package]"]);
+    assert_eq!(def(till, "Cost cost"), ["cs/Price.cs [imported]"]);
+    assert_eq!(def(till, "Far far"), ["cs/Goods.cs [elsewhere]"]);
+    assert_eq!(def(till, "Old] "), ["cs/Base.cs [same package]"]);
+    assert_eq!(def(till, "Marked("), ["cs/Base.cs [same package]"]);
+    let lines = |name: &str| repo.same(&["refs", name, "cs"]).lines().skip(1).filter_map(|l| Some(l.split_once(": ")?.0.to_string())).collect::<Vec<_>>();
+    assert_eq!((lines("OldAttribute"), lines("MarkedAttribute")), (vec!["cs/Shop.cs:5".to_string()], vec!["cs/Shop.cs:5".to_string()]));
+    assert_eq!(names(&repo.same(&["symbols", "-t", "cs", "^(Item|OldTax)$"])), ["Acme.Goods.Item", "Acme.Other.Item", "Acme.Money.OldTax"]);
+
     // A `.h` with a class is C++, and C++ uses the functions of C.
     repo.write("cpp/include/till/till.h", "#pragma once\nnamespace till {\nclass Till {\n public:\n  void ring(int times);\n  int size;\n};\n}\n");
     repo.write("cpp/include/till/bell.h", "int bell_ring(int times);\n");
@@ -809,6 +825,11 @@ fn no_use_is_taken_for_a_local() {
         ("member.kt", "own", "2", "fun f() { g(object : A(b), P<K> { private val own = 1\n  override fun h() = own.i() }) }\n"),
         ("dollar.kt", "name", "1 2", "val a = \"\\$this\\$${name}\"\nval b = \"\\$$name\"\nval c = \"\\$name\"\n"),
         ("base.kt", "shop", "1 1 2", "fun f(shop: Int) { val a = object : shop.model.Base(shop), shop.Named { } }\nval b = shop\n"),
+        ("Own.cs", "size", "2 3 7 9", "class Shop {\n  int size = 1; int Twice => size * 2;\n  int Size { get => size; }\n  int F(int size) => size;\n  void G() {\n    if (o is Shop size) { }\n    size.Close(); this.size = 2;\n  }\n  void H() { foreach (var size in size.All) { size.Go(); } }\n}\n"),
+        ("Named.cs", "size", "2 3 4", "class A { void F(int size) {\n  g(size: size);\n  var a = new B { size = size };\n  var b = o is { size: 1 };\n  var c = new { size };\n} }\n"),
+        ("Primary.cs", "log", "2", "class Till(ILogger log) : Base {\n  void Ring() => log.Info(1);\n}\n"),
+        ("At.cs", "class", "1 2", "class A { void F() { g.@class(); } }\nclass B { int a = A.@class; }\n"),
+        ("Else.cs", "Price", "4 7 10", "class A {\n#if NET\n#else\n  Price a;\n#endif\n#if NET\n  void F(Price a)\n#else\n  // Price\n  void F(Price a, string b = \"Price\")\n#endif\n  { }\n}\n"),
         ("Base.java", "shop", "1 1", "class A { void f(int shop) { class B extends shop implements shop { int a = shop; } } }\n"),
         ("label.kt", "open", "1 1", "fun a() { open { return@open } }\n"),
         ("quoted.kt", "is it, or not", "1", "fun a() { `is it, or not`() }\n"),

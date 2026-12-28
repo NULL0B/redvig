@@ -83,7 +83,7 @@ Usage: package [-t LANGUAGE] [NAME [DIR]]
 DIR limits the answer to files below that directory.
 Without NAME, all packages with their number of source files. With it, the files of the package, and what they
 import. With a pattern, the packages that match.
-  Java, Kotlin      org.keycloak.models
+  Java, Kotlin, C#  org.keycloak.models
   Go                the import path, the directory, or the name in the source: several packages can have that one
   Python            a.b, from the directories with an __init__.py, or the directory
   Rust              tokio::sync, from the Cargo.toml and the path, or the directory
@@ -580,13 +580,17 @@ fn rank(symbols: &Symbols, place: &Place, found: &Found) -> usize {
         return if imported { 1 } else if same_dir { 2 } else { 4 };
     }
     // The type that stands in its own file, and what an import can name in it.
-    let outer = [found.package.as_bytes(), b".", found.chain[0].as_bytes()].concat();
+    let dot = if found.package.is_empty() { "" } else { "." };
+    let outer = [found.package.as_bytes(), dot.as_bytes(), found.chain[0].as_bytes()].concat();
     let within = |import: &[u8]| import.strip_prefix(&outer[..]).is_some_and(|r| matches!(r.first(), None | Some(b'.')));
     let (all, single): (Vec<_>, Vec<_>) = imports.partition(|i| i.wildcard);
     let package = place.parsed.package.as_ref().map_or(&b""[..], text);
+    // `A.B.C` in C# sees what is in `A.B`.
+    let csharp = LANGUAGES[place.language].name == "csharp";
+    let around = |name: &[u8], outer: &[u8]| name.strip_prefix(outer).is_some_and(|rest| rest.starts_with(b"."));
     if single.iter().any(|i| within(text(&i.path))) {
         1
-    } else if package == found.package.as_bytes() {
+    } else if package == found.package.as_bytes() || (csharp && around(package, found.package.as_bytes())) {
         2
     } else if all.iter().any(|i| text(&i.path) == found.package.as_bytes() || within(text(&i.path))) {
         3
@@ -826,11 +830,21 @@ fn normal(path: &[u8]) -> Vec<u8> {
     out.join(&b'/')
 }
 
+/// Whether a name in C# is that of an attribute, as in `[Old]` and `[Test, property: Acme.Old]`.
+fn in_attribute(text: &[u8], name: usize) -> bool {
+    let word = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'.' || *b >= 0x80;
+    let path = text[..name].iter().rev().take_while(|b| word(b)).count();
+    matches!(text[..name - path].trim_ascii_end().last(), Some(b'[' | b',' | b':'))
+}
+
 /// The candidates for a place, the nearest first. With them, what an import says about the name and no candidate fits.
 fn candidates(symbols: &Symbols, place: &Place, bound: &[Bound]) -> (Vec<(usize, Found)>, bool) {
     // `real` in `import { real as nick }`, and what this file itself calls `nick`.
     let real = bound.iter().find_map(|b| b.item.clone()).unwrap_or_else(|| place.name());
     let mut found = declarations(symbols, &real);
+    if LANGUAGES[place.language].name == "csharp" && in_attribute(&place.text, place.name.start) {
+        found.extend(declarations(symbols, &format!("{real}Attribute")));
+    }
     if real != place.name() {
         found.extend(declarations(symbols, &place.name()).into_iter().filter(|f| symbols.parts[f.part].path(f.file) == place.path));
     }
@@ -1163,13 +1177,19 @@ impl LeftOut {
 fn uses(cx: &Context, io: &mut Io, repo: &Repository, wanted_names: Names, files: &Files, wanted: &[RefKind], no_tests: bool) -> Answer<i32> {
     let (symbols, (hits, used, declared, hidden, left, known)) = repo.ask(cx, io, |symbols| {
         // The references by the names `found` in one table.
+        // `[Old]` in C# is a use of `OldAttribute`.
+        let short = match &wanted_names {
+            Names::One(name) => name.strip_suffix("Attribute").filter(|s| !s.is_empty()),
+            Names::All(_) => None,
+        };
         let one = |(p, found): (usize, &Vec<usize>)| {
             let part = &symbols.parts[p];
             let mut keep = HashMap::new();
             let mut left = LeftOut::default();
             let mut names: HashMap<usize, String> = HashMap::new();
             let mut hits = Vec::new();
-            for &n in found {
+            let short = short.and_then(|s| part.table.find(s.as_bytes()));
+            for (n, short) in found.iter().map(|n| (*n, false)).chain(short.map(|n| (n, true))) {
                 let name = match &wanted_names {
                     Names::One(_) => String::new(),
                     Names::All(_) => format!(" {}", show_bytes(part.table.name(n))),
@@ -1179,6 +1199,10 @@ fn uses(cx: &Context, io: &mut Io, repo: &Repository, wanted_names: Names, files
                         Around::Decl(d) => (part.table.file_of(d), Some(d)),
                         Around::File(f) => (f, None),
                     };
+                    let csharp = || part.table.file(file).language.is_some_and(|l| LANGUAGES[l].name == "csharp");
+                    if short && !(r.kind == RefKind::Type && csharp() && symbols.counts(p, file) && in_attribute(part.text(file), r.start)) {
+                        continue;
+                    }
                     let test = keep.entry(file).or_insert_with(|| {
                         if !symbols.counts(p, file) || !files.keep(symbols, p, file) {
                             return None;

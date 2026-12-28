@@ -1,0 +1,239 @@
+package Some("Acme.Shop"), partial false
+import System all
+import System.Collections.Generic all
+import System.Math static all
+import Acme.Goods.Item
+import Acme.Core all
+12-12 type Opened: public delegate void Opened<T>(object sender, T args) where T : EventArgs;
+14-73 class Shop body: public sealed partial class Shop<T> : Base<T>, IStore, Acme.Core.IComparable<Shop<T>> where T : Item, new()
+17-17 field Shop.Limit private: private const int Limit = 10, Rest = Limits.Rest;
+17-17 field Shop.Rest private: private const int Limit = 10, Rest = Limits.Rest;
+18-18 field Shop.items: protected readonly List<Item> items = new();
+19-19 field Shop.Sold: public event EventHandler<Item>? Sold;
+20-20 field Shop.Open body: public event Opened<Item> Open
+22-22 field Shop.Size body: public int Size
+23-23 field Shop.First body: public Item First
+26-30 constructor Shop.Shop body: public Shop(List<Item> items, int size) : base(size)
+34-61 method Shop.VisitAsync body: public async Task<R> VisitAsync<R>(Func<Item, R> f, params int[] more)
+57-57 function Shop.VisitAsync.Twice body: int Twice(int value)
+63-63 method Shop.Close body: void IStore.Close()
+69-69 method Shop.class: internal extern static int @class(ref Item @event);
+72-72 enum Shop.Kind body: protected enum Kind : byte
+72-72 constant Shop.Kind.None: None
+72-72 constant Shop.Kind.Sale: Sale = 2
+75-78 record Point body: public record Point(int X, [property: Key] int Y) : Shape(X), IPoint
+75-75 field Point.X: int X
+75-75 field Point.Y: int Y
+77-77 field Point.Length body: public double Length
+80-80 record Money: public readonly record struct Money(decimal Amount);
+80-80 field Money.Amount: decimal Amount
+82-82 struct Pair body: internal struct Pair
+82-82 field Pair.Left: public int Left, Right;
+82-82 field Pair.Right: public int Left, Right;
+84-84 class Till body: class Till(ILogger log) : Counter
+84-84 method Till.Ring body: void Ring()
+86-86 interface INamed body: interface INamed
+86-86 field INamed.Name body: string Name
+86-86 method INamed.Title body: string Title()
+88-92 class Extensions body: static class Extensions
+90-90 method Extensions.Fits body: public static bool Fits(this Item item, (int Width, int Height) box)
+91-91 field Extensions.Cheap body: public bool Cheap
+94-111 class Branches body: static class Branches
+97-97 method Branches.Both body: static void Both(int a)
+99-99 method Branches.Second body: static void Second(int b)
+101-101 field Branches.third: static int third = Oldest("#endif");
+104-110 method Branches.Head body: static void Head(Item a) #else public static void OtherHead(Sale a) // no use #endif
+2 path System in ""
+3 path System in ""
+3 path Collections in ""
+3 path Generic in ""
+4 path System in ""
+4 import Math in ""
+5 import Item in ""
+5 other Acme in ""
+5 other Goods in ""
+5 import Item in ""
+6 path Acme in ""
+6 path Core in ""
+8 type InternalsVisibleTo in ""
+12 type T in "Opened"
+12 type T in "Opened"
+12 type EventArgs in "Opened"
+14 type Service in "Shop"
+14 type Obsolete in "Shop"
+15 inherit Base in "Shop"
+15 type T in "Shop"
+15 inherit IStore in "Shop"
+15 other Acme in "Shop"
+15 other Core in "Shop"
+15 inherit IComparable in "Shop"
+15 type Shop in "Shop"
+15 type T in "Shop"
+15 type T in "Shop"
+15 type Item in "Shop"
+17 other Limits in "Shop.Limit"
+17 other Rest in "Shop.Limit"
+18 type Inject in "Shop.items"
+18 type List in "Shop.items"
+18 type Item in "Shop.items"
+19 type EventHandler in "Shop.Sold"
+19 type Item in "Shop.Sold"
+20 type Opened in "Shop.Open"
+20 type Item in "Shop.Open"
+20 other items in "Shop.Open"
+20 call Add in "Shop.Open"
+20 other value in "Shop.Open"
+22 other Limit in "Shop.Size"
+23 type Item in "Shop.First"
+23 other items in "Shop.First"
+24 type Item in "Shop"
+24 other items in "Shop"
+24 other items in "Shop"
+24 other value in "Shop"
+26 type List in "Shop.Shop"
+26 type Item in "Shop.Shop"
+28 other items in "Shop.Shop"
+29 other Size in "Shop.Shop"
+32 other Shop in "Shop"
+32 call Close in "Shop"
+34 type Obsolete in "Shop.VisitAsync"
+34 other error in "Shop.VisitAsync"
+35 type Task in "Shop.VisitAsync"
+35 type R in "Shop.VisitAsync"
+35 type Func in "Shop.VisitAsync"
+35 type Item in "Shop.VisitAsync"
+35 type R in "Shop.VisitAsync"
+37 other items in "Shop.VisitAsync"
+38 other items in "Shop.VisitAsync"
+40 type Sale in "Shop.VisitAsync"
+40 call Open in "Shop.VisitAsync"
+41 call Check in "Shop.VisitAsync"
+41 other limit in "Shop.VisitAsync"
+41 other Limit in "Shop.VisitAsync"
+43 type Sale in "Shop.VisitAsync"
+43 other Price in "Shop.VisitAsync"
+43 other Owner in "Shop.VisitAsync"
+43 other Name in "Shop.VisitAsync"
+44 call Touch in "Shop.VisitAsync"
+45 other items in "Shop.VisitAsync"
+45 call ForEach in "Shop.VisitAsync"
+45 call Touch in "Shop.VisitAsync"
+45 other Limit in "Shop.VisitAsync"
+46 other items in "Shop.VisitAsync"
+46 call ForEach in "Shop.VisitAsync"
+46 other Touch in "Shop.VisitAsync"
+47 call Lock in "Shop.VisitAsync"
+47 call Hold in "Shop.VisitAsync"
+48 call LoadAsync in "Shop.VisitAsync"
+48 call ConfigureAwait in "Shop.VisitAsync"
+49 type ShopException in "Shop.VisitAsync"
+49 other Code in "Shop.VisitAsync"
+49 call Report in "Shop.VisitAsync"
+50 call TryParse in "Shop.VisitAsync"
+50 call Report in "Shop.VisitAsync"
+51 call Split in "Shop.VisitAsync"
+52 call Item in "Shop.VisitAsync"
+52 other Name in "Shop.VisitAsync"
+52 other Shop in "Shop.VisitAsync"
+52 other Size in "Shop.VisitAsync"
+53 other Size in "Shop.VisitAsync"
+54 other Size in "Shop.VisitAsync"
+54 other Name in "Shop.VisitAsync"
+55 other items in "Shop.VisitAsync"
+55 other Size in "Shop.VisitAsync"
+55 other Name in "Shop.VisitAsync"
+56 other Name in "Shop.VisitAsync"
+56 other Size in "Shop.VisitAsync"
+58 type Sale in "Shop.VisitAsync"
+58 other Kind in "Shop.VisitAsync"
+58 other Kind in "Shop.VisitAsync"
+58 other None in "Shop.VisitAsync"
+58 type Kind in "Shop.VisitAsync"
+58 call Twice in "Shop.VisitAsync"
+59 other Sold in "Shop.VisitAsync"
+59 call Invoke in "Shop.VisitAsync"
+63 type IStore in "Shop.Close"
+63 other Sold in "Shop.Close"
+65 type Shop in "Shop"
+65 type T in "Shop"
+65 type Shop in "Shop"
+65 type T in "Shop"
+65 type Shop in "Shop"
+65 type T in "Shop"
+65 call Join in "Shop"
+65 type T in "Shop"
+66 type Shop in "Shop"
+66 type T in "Shop"
+66 other Size in "Shop"
+68 other DEBUG in "Shop"
+69 type Item in "Shop.class"
+72 type Old in "Shop.Kind.Sale"
+75 type Key in "Point.Y"
+75 inherit Shape in "Point"
+75 other X in "Point"
+75 inherit IPoint in "Point"
+77 call Sqrt in "Point.Length"
+77 other X in "Point.Length"
+77 other X in "Point.Length"
+77 other Y in "Point.Length"
+77 other Y in "Point.Length"
+84 type ILogger in "Till"
+84 inherit Counter in "Till"
+84 other log in "Till.Ring"
+84 call Info in "Till.Ring"
+86 other Name in "INamed.Title"
+90 type Item in "Extensions.Fits"
+90 other Width in "Extensions.Fits"
+90 other Height in "Extensions.Fits"
+90 other Size in "Extensions.Fits"
+90 other Width in "Extensions.Fits"
+91 type Item in "Extensions"
+91 other item in "Extensions.Cheap"
+91 other Price in "Extensions.Cheap"
+96 other NET in "Branches"
+97 call Old in "Branches.Both"
+98 other MONO in "Branches"
+99 call Older in "Branches.Second"
+101 call Oldest in "Branches.third"
+103 other NET in "Branches"
+104 type Item in "Branches.Head"
+106 other OtherHead in "Branches.Head"
+106 other Sale in "Branches.Head"
+106 other a in "Branches.Head"
+109 other Named in "Branches.Head"
+12 local sender to 12
+12 local args to 12
+24 local index to 24
+26 local items to 30
+26 local size to 30
+35 local f to 61
+35 local more to 61
+37 local first to 61
+38 local item to 42
+40 local sale to 42
+43 local kept to 61
+45 local i to 45
+47 local gate to 47
+49 local e to 49
+50 local number to 61
+51 local left to 61
+51 local right to 61
+52 local next to 61
+53 local copy to 61
+54 local pair to 61
+55 local names to 61
+55 local x to 55
+55 local n to 55
+56 local text to 61
+57 local value to 57
+58 local kind to 61
+58 local s to 58
+65 local a to 65
+65 local b to 65
+66 local shop to 66
+69 local event to 69
+90 local item to 90
+90 local box to 90
+97 local a to 97
+99 local b to 99
+104 local a to 110

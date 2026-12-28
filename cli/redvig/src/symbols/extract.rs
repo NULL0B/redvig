@@ -14,7 +14,7 @@ use super::languages::{Capture, LANGUAGES};
 use super::table::{Kind, NONE, RefKind};
 
 /// Raise it when this file, or the macros in languages.rs, read the same source in another way.
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 /// Larger files are generated tables: 59 of the 65 489 C files of Linux, with a
 /// quarter of all its bytes.
@@ -210,6 +210,13 @@ impl Extractor {
                 }
                 // The parser makes up a missing name: it has no text.
                 if let Some(what) = compiled.captures[c.index as usize].filter(|_| start < end) {
+                    if what == Capture::Words {
+                        for word in super::branches::words(&text[start..end]) {
+                            let at = start + word.start..start + word.end;
+                            self.marks.push((at.start, std::cmp::Reverse(at.end), usize::MAX, Capture::Ref(RefKind::Other, true)));
+                        }
+                        continue;
+                    }
                     // One name is one line of the table; `operator` can stand apart from its sign.
                     if matches!(what, Capture::Name(_) | Capture::Ref(..)) && text[start..end].contains(&b'\n') {
                         continue;
@@ -218,6 +225,10 @@ impl Extractor {
                     let name = matches!(what, Capture::Name(_) | Capture::Ref(..) | Capture::Local | Capture::Ignore);
                     if name && end - start > 2 && text[start] == b'`' && text[end - 1] == b'`' {
                         (start, end) = (start + 1, end - 1);
+                    }
+                    // `@class` in C# is the name `class`.
+                    if name && end - start > 1 && text[start] == b'@' {
+                        start += 1;
                     }
                     self.marks.push((start, std::cmp::Reverse(end), m.pattern_index, what));
                 }
@@ -233,7 +244,8 @@ impl Extractor {
             let mut at = range.start;
             for name in source[range].split_inclusive(|b| !word(*b)) {
                 let end = at + name.iter().take_while(|b| word(**b)).count();
-                if end > at && !source[at].is_ascii_digit() {
+                // `else` of an `#else` is no name.
+                if end > at && !source[at].is_ascii_digit() && source[..at].trim_ascii_end().last() != Some(&b'#') {
                     self.marks.push((at, std::cmp::Reverse(end), usize::MAX, Capture::Ref(RefKind::Other, true)));
                 }
                 at += name.len();
@@ -263,10 +275,11 @@ fn read(marks: &[Mark], text: &[u8], partial: bool) -> Parsed {
     // The `Bind` around it, the path, the item, and the name.
     let mut binds: Vec<(Option<usize>, [Option<Range<usize>>; 3])> = Vec::new();
     let mut private_names: Vec<usize> = Vec::new();
+    let mut packages: Vec<Range<usize>> = Vec::new();
     let mut outside: Vec<((usize, usize), Range<usize>)> = Vec::new();
     // Names that are not of a scope, although it declares them, and whether they are then global.
     let mut foreign: HashMap<((usize, usize), &[u8]), bool> = HashMap::new();
-    for (start, end, _, capture) in marks {
+    for (start, end, pattern, capture) in marks {
         let (start, end) = (*start, end.0);
         while open.last().is_some_and(|r| r.end <= start) {
             open.pop();
@@ -395,7 +408,7 @@ fn read(marks: &[Mark], text: &[u8], partial: bool) -> Parsed {
                     d.owner = Some(start..if *whole { last } else { end });
                 }
             }
-            Capture::Package => out.package = out.package.or(Some(start..end)),
+            Capture::Package => packages.push(start..end),
             Capture::Path(named) => {
                 out.imports.push(Import { path: start..end, wildcard: false, is_static: false });
                 let last = start + text[start..end].iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1);
@@ -420,7 +433,8 @@ fn read(marks: &[Mark], text: &[u8], partial: bool) -> Parsed {
                 }
             }
             Capture::Ref(kind, member) => {
-                let skip = *kind == RefKind::Other && open.iter().any(|r| r.kind == Capture::Skip);
+                // What the parser did not understand can be inside of anything.
+                let skip = *kind == RefKind::Other && *pattern != usize::MAX && open.iter().any(|r| r.kind == Capture::Skip);
                 let part = *kind == RefKind::Other && innermost(|k| k == Capture::Parts).is_some();
                 if !skip {
                     let kind = if part { RefKind::Path } else { *kind };
@@ -431,7 +445,7 @@ fn read(marks: &[Mark], text: &[u8], partial: bool) -> Parsed {
                     foreign.insert((scope, &text[start..end]), true);
                 }
             }
-            Capture::Ignore => {}
+            Capture::Ignore | Capture::Words => {}
         }
     }
     for (up, [from, item, name]) in &binds {
@@ -451,6 +465,14 @@ fn read(marks: &[Mark], text: &[u8], partial: bool) -> Parsed {
         is_static = word;
         !word
     });
+
+    // Several namespaces in a C# file: then none is that of the file, and each is a part of the names in it.
+    let of_package = |d: &Decl| d.owner.as_ref().is_some_and(|o| packages.contains(o));
+    let several = packages.iter().any(|p| text[p.clone()] != text[packages[0].clone()]) && decls.iter().any(|(_, d)| of_package(d));
+    if !several {
+        out.package = packages.first().cloned();
+        decls.iter_mut().filter(|(_, d)| of_package(d)).for_each(|(_, d)| d.owner = None);
+    }
 
     // Leaves out what got no name; its children go to the declaration around it.
     // It can still say to which type they belong: `impl Shop { … }`.
@@ -571,6 +593,7 @@ mod tests {
             sample!("typescript-tsx", "tsx"),
             sample!("cpp", "cc"),
             sample!("kotlin", "kt"),
+            sample!("csharp", "cs"),
         ];
         assert!(samples.iter().map(|s| s.0.split('-').next().unwrap()).eq(LANGUAGES.iter().map(|l| l.name)));
         let mut wrong = String::new();

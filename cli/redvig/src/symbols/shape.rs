@@ -405,6 +405,7 @@ mod tests {
         let go = "package a\nfunc f() (int, error) {\n\tx, err := g(1)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tdefer x.Body.Close()\n\tfor i := range x {\n\t}\n\treturn h(x...), nil\n}\n";
         let python = "def f(a, *b):\n    if a is None:\n        return g(a, key='it s')  # why\n    try:\n        a.b.c(1)\n    except (E, F):\n        pass\n    return [x for x in a if x]\n";
         let js = "const { a } = require('x'); f(() => { g(); h(); }); a.b.f(1); x === null; `a ${b} c`; $('x'); $X(1);";
+        let cs = "class A { [Old(\"x\")] void F() { try { a.Close(); b?.Close(); } catch (Exception e) { } var i = new Item { Size = 1 }; return $\"{b} c\"; } }\n";
         let kotlin = "fun f(a: Int) = g { it.close() }\nval x = a!!.b(1)\nclass A { override fun h() { b(1); val s = \"$x and\" } }\n";
         let rust = "fn f() -> R { let x = a.b()?.unwrap(); match x { Some(y) => y, None => return Err(e) } ; v.push(x.clone()); println!(\"{x}\") }";
         let cpp = "template <typename T> std::vector<std::vector<T>> a() { return std::make_unique<T>(1); }\nvoid B::c() { this->d(1); std::move(x); }";
@@ -468,6 +469,13 @@ mod tests {
             ("cpp", cpp, "move($X)", &["move(x)"]),
             ("typescript", ts, "($X as any).$F()", &["(x as any).y()"]),
             ("typescript", ts, "Array<$T>", &["Array<B>"]),
+            ("csharp", cs, "$X.Close()", &["a.Close()"]),
+            ("csharp", cs, "$X?.Close()", &["b?.Close()"]),
+            ("csharp", cs, "catch ($T $E) { }", &["catch (Exception e) { }"]),
+            ("csharp", cs, "catch ($$$) { }", &["catch (Exception e) { }"]),
+            ("csharp", cs, "new $T { $$$ }", &["new Item { Size = 1 }"]),
+            ("csharp", cs, "$\"{$X} c\"", &["$\"{b} c\""]),
+            ("csharp", cs, "[Old($$$)]", &["[Old(\"x\")]"]),
         ] {
             let found = find(language, pattern, text);
             if found != expected {

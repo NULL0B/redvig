@@ -5,6 +5,7 @@
 //! symbol query writes them. Files that differ from the index are parsed by each
 //! query, into a table of the same form in memory.
 
+mod branches;
 pub mod extract;
 pub mod languages;
 pub mod packages;

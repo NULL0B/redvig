@@ -48,7 +48,7 @@ const fn language(
 }
 
 /// The index stores a language by its place here.
-pub static LANGUAGES: [Language; 10] = [
+pub static LANGUAGES: [Language; 11] = [
     language("java", &["java"], Imports::Packages, Naming::Source, tree_sitter_java::LANGUAGE, include_str!("languages/java.scm")),
     language("c", &["c", "h"], Imports::Files, Naming::Directory, tree_sitter_c::LANGUAGE, include_str!("languages/c.scm")),
     language("go", &["go"], Imports::Directories, Naming::GoMod, tree_sitter_go::LANGUAGE, include_str!("languages/go.scm")),
@@ -60,6 +60,7 @@ pub static LANGUAGES: [Language; 10] = [
     language("typescript", &["tsx"], Imports::Modules, Naming::Npm, tree_sitter_typescript::LANGUAGE_TSX, include_str!("languages/typescript.scm")),
     language("cpp", &["cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "inl", "ipp", "tpp"], Imports::Files, Naming::Directory, tree_sitter_cpp::LANGUAGE, include_str!("languages/cpp.scm")),
     language("kotlin", &["kt", "kts"], Imports::Packages, Naming::Source, tree_sitter_kt::LANGUAGE, include_str!("languages/kotlin.scm")),
+    language("csharp", &["cs", "csx"], Imports::Packages, Naming::Source, tree_sitter_c_sharp::LANGUAGE, include_str!("languages/csharp.scm")),
 ];
 
 /// A line that only C++ has. Without one, as with macros alone, a header is read as C.
@@ -96,6 +97,8 @@ pub enum Capture {
     Parts,
     /// The parser did not understand it, so no name in it is taken for a local.
     Doubt,
+    /// Code that the parser skipped: each word in it can be a use.
+    Words,
     Skip,
     // Marks of the innermost declaration.
     Body,
@@ -170,8 +173,8 @@ static KOTLIN_ESCAPES: LazyLock<Vec<RegexMatcher>> =
 const TOGETHER: [&[&str]; 3] = [&["java", "kotlin"], &["javascript", "typescript"], &["c", "cpp"]];
 
 /// Other names for a language, those of `rg -t` among them.
-const SHORT: [(&str, &[&str]); 7] =
-    [("python", &["py"]), ("javascript", &["js", "jsx"]), ("rust", &["rs"]), ("typescript", &["ts", "tsx"]), ("go", &["golang"]), ("cpp", &["c++"]), ("kotlin", &["kt", "kts"])];
+const SHORT: [(&str, &[&str]); 8] =
+    [("python", &["py"]), ("javascript", &["js", "jsx"]), ("rust", &["rs"]), ("typescript", &["ts", "tsx"]), ("go", &["golang"]), ("cpp", &["c++"]), ("kotlin", &["kt", "kts"]), ("csharp", &["cs", "c#"])];
 
 /// The full name of a language, or the message for one that is not known.
 pub fn by_name(name: &str) -> Result<&'static str, String> {
@@ -199,6 +202,9 @@ impl Language {
 
     /// What the parser must not see, because it would not understand the declaration around it.
     pub fn hidden(&self, text: &[u8]) -> Vec<Range<usize>> {
+        if self.name == "csharp" {
+            return super::branches::between(text);
+        }
         let mut out = Vec::new();
         let patterns = match self.name {
             "cpp" => &CPP_MACROS[..],
@@ -253,6 +259,7 @@ fn capture(name: &str) -> Option<Capture> {
         "function" => Capture::Function,
         "parts" => Capture::Parts,
         "doubt" => Capture::Doubt,
+        "words" => Capture::Words,
         "local" => Capture::Local,
         "global" => Capture::Global,
         "nonlocal" => Capture::Nonlocal,
