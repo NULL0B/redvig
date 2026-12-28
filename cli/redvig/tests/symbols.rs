@@ -1473,3 +1473,32 @@ fn options_point_to_the_right_call() {
     repo.write("test/Two.java", "package shared; import some.Thing; class Two {}\n");
     assert_eq!(repo.same(&["package", "shared", "main"]), "shared: 1 file\nmain/One.java: 1 declaration\n");
 }
+
+#[test]
+fn outline_from_the_index_is_that_of_the_file() {
+    let repo = Repo::new("outline-stored");
+    let files = [
+        ("a.go", "package shop\n\ntype Till struct {\n\tsum int\n}\n\nfunc (t *Till) Ring(n int) {\n\tt.sum += n\n}\n"),
+        ("b.cpp", "namespace acme {\nclass Till { void ring(); int sum; };\nvoid Till::ring() { sum = 1; }\n}\nvoid acme::Till::ring() {}\n"),
+        ("C.java", "package org.acme;\n\n@Deprecated\nclass C {\n  @Override\n  public String toString() {\n    return \"\";\n  }\n}\n"),
+        ("d.kt", "package org.acme\n\nclass D(val x: Int) {\n  fun twice() = x * 2\n}\n"),
+        ("broken.c", "int one(void) { return 1; }\nint two(void) { if ( }\n"),
+    ];
+    for (name, text) in files {
+        repo.write(name, text);
+    }
+    let cold: Vec<String> = files.iter().map(|(name, _)| repo.same(&["outline", name])).collect();
+    // Builds the symbols.
+    repo.same(&["refs", "ring"]);
+    for ((name, text), cold) in files.iter().zip(&cold) {
+        assert_eq!(&repo.same(&["outline", name]), cold, "{name}");
+        // An edit counts at once, also one that keeps the size, and so does its end.
+        repo.write(name, &text.replace("ill", "oll").replace("twice", "thrice").replace("one", "uno").replace("toString", "hashCode"));
+        let edited = repo.same(&["outline", name]);
+        assert_ne!(&edited, cold, "{name}");
+        repo.write(name, text);
+        assert_eq!(&repo.same(&["outline", name]), cold, "{name}");
+    }
+    assert!(cold[1].contains("ring") && cold[0].contains("Ring"));
+    assert!(repo.same(&["outline", "C.java:3"]).contains("class C"));
+}
