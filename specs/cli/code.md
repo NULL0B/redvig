@@ -40,7 +40,7 @@ Use one call for each pattern. Each argument after the pattern must be a path th
    those that follow each other, and any text for a placeholder. It is much cheaper than a parser, and a file without that order is
    not parsed. Where a comment begins between two signs, the rest of that text is not compared, so no match is lost.
 3. Each file is parsed as for the symbols, with the same limits of size and time. The number of files that pass both checks and could not
-   be parsed is in the error output.
+   be parsed is in the error output: there may be a match in them.
 4. The pattern is **not** parsed, since `catch ($E) { }` or `$X, err := $F()` alone is no program. It is compared with the tokens
    of the file from each token on; the tree says which tokens are a node, and whether the match is whole. So one
    implementation works for every grammar.
