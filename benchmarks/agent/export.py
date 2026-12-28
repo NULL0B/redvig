@@ -88,7 +88,8 @@ def trials(file, samples=2000):
 
         def mean(variant, measure, digits=None):
             return round(sum(r[measure] for q in names for r in runs[q, variant]) / sum(len(runs[q, variant]) for q in names), digits)
-        variants = [{"id": v, "title": t, "seconds_mean": mean(v, "seconds", 1), "tokens_mean": mean(v, "input_tokens"),
+        variants = [{"id": v, "title": t, "calls_mean": round(sum(sum(r["tool_calls"].values()) for q in names for r in runs[q, v]) / sum(len(runs[q, v]) for q in names), 1),
+                     "seconds_mean": mean(v, "seconds", 1), "tokens_mean": mean(v, "input_tokens"),
                      **({} if v == "none" else {m: interval(v, m) for m in ("seconds", "input_tokens")})}
                     for v, t in trial["variants"].items()]
         out.append({"date": trial["date"], "runs": len(trial["runs"]), "each": len(runs[names[0], "none"]), "variants": variants, "questions": [

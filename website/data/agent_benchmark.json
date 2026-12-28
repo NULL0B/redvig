@@ -1154,12 +1154,14 @@
     {
      "id": "none",
      "title": "Without redvig",
+     "calls_mean": 17.0,
      "seconds_mean": 127.1,
      "tokens_mean": 507266
     },
     {
      "id": "old",
      "title": "redvig 0.8.1: 17 tools",
+     "calls_mean": 15.3,
      "seconds_mean": 138.7,
      "tokens_mean": 441293,
      "seconds": {
@@ -1178,6 +1180,7 @@
     {
      "id": "full",
      "title": "New texts, 17 tools",
+     "calls_mean": 15.3,
      "seconds_mean": 122.9,
      "tokens_mean": 462756,
      "seconds": {
@@ -1196,6 +1199,7 @@
     {
      "id": "few",
      "title": "New texts, 7 tools",
+     "calls_mean": 13.9,
      "seconds_mean": 107.8,
      "tokens_mean": 401473,
      "seconds": {
@@ -1349,12 +1353,14 @@
     {
      "id": "none",
      "title": "Without redvig",
+     "calls_mean": 16.6,
      "seconds_mean": 159.9,
      "tokens_mean": 561907
     },
     {
      "id": "few",
      "title": "New texts, 7 tools",
+     "calls_mean": 11.7,
      "seconds_mean": 106.0,
      "tokens_mean": 341992,
      "seconds": {
@@ -1373,6 +1379,7 @@
     {
      "id": "new",
      "title": "The candidate for redvig 0.9.1: new texts, 8 tools, and the function around each use",
+     "calls_mean": 12.1,
      "seconds_mean": 123.7,
      "tokens_mean": 390910,
      "seconds": {
@@ -1502,12 +1509,14 @@
     {
      "id": "none",
      "title": "Without redvig",
+     "calls_mean": 16.1,
      "seconds_mean": 160.5,
      "tokens_mean": 510856
     },
     {
      "id": "new",
      "title": "redvig 0.9.1, as released",
+     "calls_mean": 13.1,
      "seconds_mean": 101.3,
      "tokens_mean": 355772,
      "seconds": {
@@ -1526,6 +1535,7 @@
     {
      "id": "short",
      "title": "Shorter tool descriptions, not released",
+     "calls_mean": 11.9,
      "seconds_mean": 105.2,
      "tokens_mean": 358426,
      "seconds": {

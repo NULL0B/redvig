@@ -12,11 +12,11 @@
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Faster coding agents<br class="hero-break"> in <span class="underlined">large repositories.</span></h1>
-        <p>redvig indexes the text, declarations, and uses in large Git repositories. With the index ready, your agent finds who calls a function, and reads the code around each call, in one step. It works with the agent and the model you already have.</p>
+        <p>redvig indexes the text, declarations, and uses in large Git repositories. With the index ready, one command shows your agent who calls a function, with the line of each call. It works with the agent and the model you already have.</p>
         <dl class="in-short" aria-label="Benchmarks, in short">
           <div><dt>{{ partial "percent.html" $new.seconds }} time</dt><dd>for questions such as “who calls this?”, in a small trial</dd></div>
           <div><dt>{{ partial "percent.html" $new.input_tokens }} tokens</dt><dd>of input, for the same questions</dd></div>
-          <div><dt>{{ div (float $linux.rg_ms) $linux.redvig_ms | printf "%.0f" }}× search</dt><dd>against ripgrep on Linux, and {{ div (float $linux.grep_ms) $linux.redvig_grep_ms | math.Round }}× against the <code>grep</code> of macOS</dd></div>
+          <div><dt>{{ div (float $linux.rg_ms) $linux.redvig_ms | printf "%.0f" }}× search</dt><dd>against ripgrep on the Linux kernel, and {{ div (float $linux.grep_ms) $linux.redvig_grep_ms | math.Round }}× against the <code>grep</code> of macOS</dd></div>
         </dl>
         <p class="hero-next in-short-note">With a built index. The trial had six questions about large repositories, which we also used to improve redvig. On 18 mixed tasks, with renames and edits, the agent took {{ partial "change.html" $series.all.seconds }} time and solved {{ $series.solved.b }} of {{ $series.each }}, as without redvig. There, we found no clear difference in input tokens. <a href="{{ "benchmarks/" | relURL }}">All benchmarks</a></p>
         <div class="hero-actions">
@@ -38,13 +38,13 @@
     </section>
     <section class="workflows wrap" id="speed" aria-labelledby="speed-title">
       <h2 id="speed-title">Less waiting, all day.</h2>
-      <p class="section-lede">An agent waits for its model after each step. With redvig it needs fewer steps, and each search takes milliseconds.</p>
+      <p class="section-lede">An agent waits for its model after each step. When one search answers more, it needs fewer steps. On our six questions, Kilo made {{ $new.calls_mean }} calls with redvig on average, and {{ $none.calls_mean }} without it.</p>
       <div class="workflow-grid speed">
         {{- $q := index (where $trial.questions "name" "d-irqs") 0 }}
-        <article><p class="figure">{{ $q.none.seconds | printf "%.0f" }} → {{ $q.new.seconds | printf "%.0f" }} s</p><h3>One question about Linux</h3><p>Which functions call <code>lockdep_<wbr>assert_<wbr>irqs_<wbr>enabled</code>? The agent found the same 28 functions in 10 steps instead of 27. Of the six questions, this one gained the most time.</p></article>
-        <article><p class="figure">{{ $speed.worktree_next_ms }} ms</p><h3>Fast worktrees</h3><p>Give each agent its own Git worktree. redvig compares the files and takes over the index of the worktree beside it, instead of building a new one. After that, finding a common name in Kubernetes took {{ $speed.worktree_next_ms }} ms.</p></article>
+        <article><p class="figure">{{ $q.none.seconds | printf "%.0f" }} → {{ $q.new.seconds | printf "%.0f" }} s</p><h3>One question about Linux</h3><p>Which functions call <code>lockdep_<wbr>assert_<wbr>irqs_<wbr>enabled</code>? Kilo found the same 28 functions in all six runs, with 10 calls instead of 27. Medians of three runs each. Of the six questions, this one gained the most time.</p></article>
+        <article><p class="figure">{{ $speed.worktree_next_ms }} ms</p><h3>Fast worktrees</h3><p>Give each agent its own Git worktree. It reuses the matching parts of an index of the same repository, instead of building all of it again. After that, <code>redvig refs</code> for a common name in Kubernetes took {{ $speed.worktree_next_ms }} ms.</p></article>
         {{- $h := div (mul (sub $none.seconds_mean $new.seconds_mean) 20000.0) 3600 }}
-        <article><p class="figure">People + agents</p><h3>Then multiply</h3><p>1,000 agents that each answer 20 such questions a day would finish {{ lang.FormatNumber 0 $h }} hours of work sooner, every day, if they gain as much as in our small trial. <a href="{{ "benchmarks/" | relURL }}#scale">The calculation, and its limits</a></p></article>
+        <article><p class="figure">People + agents</p><h3>Then multiply</h3><p>If 1,000 agents each answered 20 such questions a day and gained as much as in our small trial, they would save {{ lang.FormatNumber 0 $h }} hours of agent time a day together. <a href="{{ "benchmarks/" | relURL }}#scale">The calculation, and its limits</a></p></article>
       </div>
       <figure class="example times">
         <div class="example-head"><span>Find a name in the whole repository</span><span>redvig {{ $speed.version }}, ripgrep {{ $speed.ripgrep }}</span></div>
@@ -56,7 +56,7 @@
             {{- end }}
           </tbody>
         </table>
-        <figcaption>With the index built before, on a Mac. Medians over {{ $speed.names }} names from random files in each repository, {{ $speed.names_large }} in the last. For <code>grep</code>, the one of macOS, three of them; <code>redvig grep</code> took as long as <code>redvig rg</code>, within 2 ms. All gave the same lines. <a href="{{ "search/" | relURL }}">Where redvig gains less</a></figcaption>
+        <figcaption>On a Mac, with the index built and the files in memory. Medians over {{ $speed.names }} names of at least eight letters from random source files, {{ $speed.names_large }} in the last repository. The <code>grep</code> of macOS ran for three of them, against <code>redvig grep</code>, whose median was within 2 ms of the one shown. Each pair gave the same lines. <a href="{{ "search/" | relURL }}">Where redvig gains less</a></figcaption>
       </figure>
     </section>
     <section class="install-band" id="install" aria-labelledby="install-title">
@@ -108,8 +108,8 @@
       {{ partial "trial.html" (dict "trial" $trial "variant" "new") }}
     </section>
     <section class="workflows ide wrap" id="code" aria-labelledby="code-title">
-      <h2 id="code-title">Callers and their code, in one call.</h2>
-      <p class="section-lede">Your agent asks where a name is used, and gets each use with the code around it. So it can often skip opening the files one by one.</p>
+      <h2 id="code-title">Find callers in one command.</h2>
+      <p class="section-lede">Your agent asks where a name is used, and gets each line, with the function around it and where that begins and ends. So it can often skip opening the files one by one.</p>
       <div class="ide-layout">
         <dl class="command-list">
           <div><dt><code>refs</code></dt><dd>The uses of a name: calls, types, imports, and implementations.</dd></div>
