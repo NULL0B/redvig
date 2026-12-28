@@ -721,3 +721,20 @@ fn a_worktree_shares_the_index() {
     same(&equal);
     same(&other);
 }
+
+#[test]
+fn include_and_exclude_are_file_globs() {
+    let repo = Repo::new("includes");
+    repo.write("src/Main.java", "needle\n");
+    repo.write("src/MainTest.java", "needle\n");
+    let expected = repo.ok(&["rg", "-l", "needle", "-g", "*.java", "-g", "*.rs", "-g", "!*Test.java"]);
+    assert!(expected.contains("src/Main.java") && expected.contains("src/main.rs") && !expected.contains("MainTest"));
+    for args in [
+        ["rg", "-l", "needle", "--include=*.java", "--include", "*.rs", "--exclude=*Test.java"],
+        ["rg", "--include=*.java", "--include=*.rs", "--exclude", "*Test.java", "-l", "needle"],
+    ] {
+        assert_eq!(repo.ok(&args), expected);
+        assert_eq!(repo.on_disk(&args).stdout, expected.as_bytes());
+    }
+    repo.same_as_ripgrep(&["-rn", "needle", "src/main.rs"]);
+}

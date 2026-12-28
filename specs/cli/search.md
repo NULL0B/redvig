@@ -30,6 +30,9 @@ commands it already knows, answered from an index: `rg`, `grep`, `find`, `ls`, `
 
 `rg` and `grep` use ripgrep's libraries for matching, printing, and ignore rules.
 
+`rg --include GLOB` is `rg -g GLOB`, and `--exclude GLOB` is `-g '!GLOB'`. Both take a space or `=` and can be
+repeated. The order is the order of the globs. `rg -rn` replaces a match with `n`, as in ripgrep.
+
 ## MCP
 
 - **What the agent reads is short**, because a client sends it to the model with each request: a description says when to use
