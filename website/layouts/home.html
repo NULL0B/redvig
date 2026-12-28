@@ -12,28 +12,28 @@
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Faster coding agents in <span class="underlined">large repositories.</span></h1>
-        <p>redvig indexes the text, declarations, and uses in your Git repository. Then one command shows your agent who calls a function, with the line of each call.</p>
+        <p>redvig indexes the text, declarations, and uses in your Git repository. Then your agent finds the likely callers of a function with one command, and sees the matching lines.</p>
         <p class="hero-next">Works with the agent and the model you already have. Built by <a href="https://jonnyzzz.com">Eugene Petrenko</a>.</p>
       </div>
       <nav class="paths" aria-label="Where to start">
-        <a class="path-main" href="#install"><strong>Developers</strong><span>Free for personal use, with an open-source core.</span><em>Try it free ↓</em></a>
+        <a class="path-main" href="#install"><strong>Developers</strong><span>Find callers in your own repository. Free for personal use.</span><em>Try it free ↓</em></a>
         <a href="{{ "agents.md" | relURL }}"><strong>AI agents</strong><span>Commands, limits, and when grep is enough.</span><em>Read agents.md →</em></a>
         <a href="#pilot"><strong>Companies</strong><span>A paid pilot on your own code, tuning, and support.</span><em>Plan a pilot ↓</em></a>
-        <a href="{{ "investors/" | relURL }}"><strong>Investors</strong><span>We are raising for a shared index server and a public index of open-source code.</span><em>Read the plan →</em></a>
+        <a href="{{ "investors/" | relURL }}"><strong>Investors</strong><span>We are raising for shared and public code indexes.</span><em>Read the plan →</em></a>
       </nav>
       <div class="proof">
         <dl class="in-short" aria-label="Benchmarks, in short">
           <div><dt>{{ div (float $large.rg_ms) $large.redvig_ms | math.Round }}× search</dt><dd>{{ $large.redvig_ms }} ms to find a name in {{ $large.repository }}. ripgrep needs {{ div (float $large.rg_ms) 1000 | printf "%.1f" }} s.</dd></div>
-          <div><dt>{{ partial "percent.html" $new.seconds }} time</dt><dd>and {{ partial "percent.html" $new.input_tokens }} input tokens, for an agent with questions such as “who calls this?”</dd></div>
+          <div><dt>{{ partial "percent.html" $new.seconds }} time</dt><dd>and {{ partial "percent.html" $new.input_tokens }} input tokens, for an agent on six questions such as “who calls this?”</dd></div>
           <div><dt>{{ partial "percent.html" $series.all.seconds }} time</dt><dd>for an agent on {{ len $series.tasks }} mixed tasks, with renames and edits: our stricter test.</dd></div>
         </dl>
-        <p class="hero-next in-short-note">With the index built. The first two show where redvig helps most. <a href="{{ "benchmarks/" | relURL }}">All benchmarks, and their limits</a></p>
+        <p class="hero-next in-short-note">With the index built. The first two show where redvig helps most, and we used the six questions to improve it. Search: redvig {{ $speed.version }} on a Mac. Agent: Kilo with Inkling 2 Mini and redvig 0.9.1. <a href="{{ "benchmarks/" | relURL }}">All benchmarks, and their limits</a></p>
       </div>
     </section>
     <section class="measured wrap has-case" id="example" aria-labelledby="example-title">
       <div>
         <h2 id="example-title">One question, fewer steps.</h2>
-        <p>Without an index, an agent searches, opens files, and searches again. With redvig, one answer has every line that it found, and the function around it.</p>
+        <p>Without an index, an agent searches, opens files, and searches again. With redvig, one answer has the matching lines, and the function around each of them.</p>
         <ul class="does" aria-label="What redvig does">
           <li>Text and regex</li><li>Uses and callers</li><li>Implementations</li><li>Declarations</li><li>Code patterns</li><li>File outlines</li><li>Packages</li><li><a href="#speed">Fast worktrees</a></li>
         </ul>
@@ -76,8 +76,8 @@
         <div>
           <div>
             <h3>Paste this into your agent’s chat</h3>
-            <pre class="prompt"><code>Install redvig with curl -fsSL https://redvig.dev/install.sh | sh and read https://redvig.dev/agents.md. Then use it to find where the main functions of the Linux scheduler are declared, and who calls them.</code></pre>
-            <p>Replace the last sentence with your own question.</p>
+            <pre class="prompt"><code>Read https://redvig.dev/agents.md. If redvig is not installed, ask me before you install it. Then pick a function from my current changes, and show me its likely callers with file and line. If there are no changes, ask me for a name.</code></pre>
+            <p>Start it in your own repository. The first question waits for the index.</p>
           </div>
           <div>
             <h3>Or install it yourself</h3>

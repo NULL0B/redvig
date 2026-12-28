@@ -209,7 +209,7 @@ pre { margin: 0; padding: 12px 14px; border-radius: 5px; background: var(--soft)
 .case-tabs label { flex: 1 1 auto; display: grid; place-items: center; min-height: 46px; padding: 8px 12px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 14px; font-weight: 700; text-align: center; cursor: pointer; }
 .case-tabs label:hover { color: var(--ink); }
 .cases > input:nth-of-type(1):checked ~ .case-tabs label:nth-of-type(1), .cases > input:nth-of-type(2):checked ~ .case-tabs label:nth-of-type(2), .cases > input:nth-of-type(3):checked ~ .case-tabs label:nth-of-type(3), .cases > input:nth-of-type(4):checked ~ .case-tabs label:nth-of-type(4) { color: var(--ink); border-bottom-color: var(--action); background: #FFFDF9; }
-.cases > input:focus-visible ~ .case-tabs { outline: 2px solid var(--action); outline-offset: -2px; }
+.cases > input:nth-of-type(1):focus-visible ~ .case-tabs label:nth-of-type(1), .cases > input:nth-of-type(2):focus-visible ~ .case-tabs label:nth-of-type(2), .cases > input:nth-of-type(3):focus-visible ~ .case-tabs label:nth-of-type(3), .cases > input:nth-of-type(4):focus-visible ~ .case-tabs label:nth-of-type(4) { outline: 2px solid var(--action); outline-offset: -3px; }
 .case { display: none; }
 #case-callers:checked ~ .case:nth-of-type(2), #case-implementations:checked ~ .case:nth-of-type(3), #case-small-model:checked ~ .case:nth-of-type(4), #case-text:checked ~ .case:nth-of-type(5) { display: block; }
 .case p { max-width: none; margin-top: 0; font-size: 14px; line-height: 1.4; }
@@ -226,9 +226,8 @@ pre { margin: 0; padding: 12px 14px; border-radius: 5px; background: var(--soft)
 .case .case-cost { color: var(--ink); font-size: 16px; font-weight: 700; }
 .case-cost span { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
 .case-commands { margin: 12px 0 0; padding: 0; list-style: none; }
-.case-commands li { overflow: hidden; padding: 3px 0; text-overflow: ellipsis; white-space: nowrap; }
+.case-commands li { padding: 3px 0; overflow-wrap: anywhere; }
 .case-commands code { font-size: 12px; }
-.case-with .case-commands li { white-space: normal; overflow-wrap: anywhere; }
 .case .case-note { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .cases figcaption a { color: var(--action); }
 @media (max-width: 640px) { .case-tabs label { flex-basis: 45%; } .case-side { padding-inline: 12px; } }
@@ -283,3 +282,11 @@ pre { margin: 0; padding: 12px 14px; border-radius: 5px; background: var(--soft)
 .hero .in-short-note { margin-top: 10px; font-size: 14px; }
 @media (max-width: 420px) { .in-short { gap: 10px; } .in-short dt { font-size: 16px; } .in-short dd { font-size: 13px; } }
 @media (max-width: 640px) { .site-header .button, header .button { white-space: nowrap; } header .button span { display: none; } }
+.investors-hero { padding-block: clamp(36px, 5vw, 64px); }
+.investors-hero h1 + p { max-width: 720px; margin-top: 26px; color: var(--muted); font-size: 19px; line-height: 1.45; }
+.investors-hero .button { margin-top: 22px; font-size: 16px; }
+.workflows.investors { padding-block: clamp(26px, 3.5vw, 44px); }
+@media (max-width: 420px) { .proof .in-short { gap: 10px; } .proof .in-short dd { font-size: 13px; overflow-wrap: anywhere; } }
+.nav nav .button .short { display: none; }
+@media (max-width: 640px) { .nav nav .button i { display: none; } .nav nav .button .short { display: inline; } .nav nav .button { padding-inline: 10px; } }
+.nav nav .button :is(i, b) { font: inherit; }
