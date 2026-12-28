@@ -83,8 +83,8 @@ one process do that at a time.
 The files of the old index are deleted then; on Windows, where a mapped file cannot be deleted, at the next
 renewal after no process has them open.
 
-**Very large repositories on macOS.** macOS keeps the state of 263,168 files in memory. Beyond that, asking for the state of
-each file takes ten times as long. So with 150,000 files or more, the change journal of macOS (FSEvents) names what to
+**Large repositories on macOS.** To compare 98,000 files with the disk (Linux) takes 30 ms more than to ask what changed. And macOS keeps the state of 263,168 files in memory. Beyond that, asking for the state of
+each file takes ten times as long. So with 50,000 files or more, the change journal of macOS (FSEvents) names what to
 compare. The journal is some milliseconds behind the disk: each command makes a small file next to the index, and waits until
 the journal has it. When the journal lost events, does not answer in 0.8 seconds, or is on another volume, the command
 compares everything. It also does so 10 minutes after the last time. `REDVIG_JOURNAL=0` turns the journal off.

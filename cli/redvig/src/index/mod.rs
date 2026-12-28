@@ -380,9 +380,9 @@ fn signature(root: &Path, rules: &[Vec<u8>]) -> u64 {
     u64::from_le_bytes(hash.finalize()[..8].try_into().unwrap_or_default())
 }
 
-/// With fewer files than this, macOS knows the state of all of them, and asking is quick.
+/// The journal answers in about 15 ms, whatever the size. To ask for the state of each file is as quick up to this size.
 #[cfg(target_os = "macos")]
-const JOURNAL_FILES: usize = 150_000;
+const JOURNAL_FILES: usize = 50_000;
 /// Reading a million events takes about 0.1 s.
 #[cfg(target_os = "macos")]
 const JOURNAL_STEP: u64 = 100_000;
