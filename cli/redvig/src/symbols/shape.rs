@@ -98,6 +98,35 @@ impl Shape {
         words
     }
 
+    /// A regular expression for bytes that finds something in each file with a match, and in few others: a parser takes
+    /// much longer. The signs and words of the pattern follow each other with white space between them, and any text
+    /// for a placeholder. Where a comment begins between two of them, the rest of that text is not compared.
+    pub fn order(&self) -> String {
+        const COMMENT: &str = "//|/\\*|#|<!--|-->";
+        let texts = self.items.split(|i| matches!(i, Item::One(_) | Item::Many(_)));
+        let texts = texts.map(|items| {
+            // A word, or one other sign. White space can stand in the file where the pattern has none.
+            let mut parts: Vec<&[u8]> = vec![];
+            for item in items {
+                if let Item::Text(t) = item {
+                    parts.extend(t.chunk_by(|a, b| is_word(*a) && is_word(*b)));
+                }
+            }
+            let mut out = String::new();
+            for (i, part) in parts.iter().enumerate().rev() {
+                let mut text: String = part.iter().map(|b| if b.is_ascii_alphanumeric() { char::from(*b).into() } else { format!("\\x{b:02X}") }).collect();
+                if i + 1 < parts.len() {
+                    // `f(a, b,)`
+                    let comma = if matches!(parts[i + 1], b")" | b"]" | b"}") { "," } else { "" };
+                    text += &format!("[\\s{comma}]*(?:{COMMENT}|{out})");
+                }
+                out = text;
+            }
+            out
+        });
+        texts.filter(|t| !t.is_empty()).collect::<Vec<_>>().join("(?s:.*?)")
+    }
+
     /// The matches, in the order of the text, one for each place where one begins.
     pub fn find(&self, code: &Code, stop: &dyn Fn() -> bool) -> Vec<Range<usize>> {
         let mut out = vec![];
@@ -383,8 +412,13 @@ impl Attempt<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use grep_matcher::Matcher;
     use crate::symbols::extract::Extractor;
     use crate::symbols::languages::LANGUAGES;
+
+    fn order(shape: &Shape) -> grep_regex::RegexMatcher {
+        grep_regex::RegexMatcherBuilder::new().unicode(false).build(&shape.order()).unwrap()
+    }
 
     fn find(language: &str, pattern: &str, text: &str) -> Vec<String> {
         let number = LANGUAGES.iter().position(|l| l.name == language).unwrap();
@@ -392,6 +426,7 @@ mod tests {
         let shape = Shape::new(pattern).unwrap();
         let found = shape.find(&Code::new(&tree, text.as_bytes()), &|| false);
         for r in &found {
+            assert!(order(&shape).is_match(text.as_bytes()).unwrap(), "{pattern}: the text is left out, by {}", shape.order());
             assert!(shape.words().iter().all(|w| text[r.clone()].contains(&w[..])), "{pattern}: a word is missing in {:?}", &text[r.clone()]);
         }
         found.into_iter().map(|r| text[r].split_whitespace().collect::<Vec<_>>().join(" ")).collect()
@@ -494,6 +529,68 @@ mod tests {
         assert_eq!((Shape::new("if ($X) {").unwrap().open_bracket(), Shape::new("f($X)").unwrap().open_bracket()), (Some('{'), None));
         assert_eq!(Shape::new("a.$b($C, \\$D, $1)").unwrap().names, 1);
         assert_eq!(Shape::new("foo_bar($X, \"it s\")").unwrap().words(), ["foo_bar", "it", "s"]);
+    }
+
+    /// Pieces of real code as patterns: what is found in a file must never be left out before it is parsed.
+    #[test]
+    fn nothing_is_left_out() {
+        macro_rules! samples {
+            ($($name:literal),*) => { [$(($name, &include_bytes!(concat!("../../testdata/symbols/", $name))[..])),*] };
+        }
+        let samples = samples!("c.c", "cpp.cc", "csharp.cs", "go.go", "java.java", "javascript.js", "kotlin.kt", "python.py", "rust.rs", "typescript-tsx.tsx", "typescript.ts");
+        let (mut seed, mut found) = (7u64, 0);
+        let mut random = |n: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % n.max(1)
+        };
+        for (file, text) in samples {
+            let language = crate::symbols::languages::of(file.as_bytes(), text).unwrap();
+            let tree = Extractor::default().tree(language, text).unwrap();
+            let code = Code::new(&tree, text);
+            for _ in 0..400 {
+                let node = &code.nodes[random(code.nodes.len())];
+                if node.tokens.len() < 2 || node.tokens.len() > 60 {
+                    continue;
+                }
+                let (mut pattern, mut at) = (String::new(), node.tokens.start);
+                while at < node.tokens.end {
+                    let inner = code.nodes_at(at).filter(|n| code.nodes[*n].named && code.nodes[*n].tokens.end <= node.tokens.end).last();
+                    if let Some(n) = inner.filter(|_| random(4) == 0) {
+                        pattern += [" $_ ", " $$$ "][random(2)];
+                        at = code.nodes[n].tokens.end;
+                        continue;
+                    }
+                    let token = String::from_utf8_lossy(code.token(at)).replace('$', "\\$");
+                    let apart = pattern.bytes().last().is_some_and(is_word) && token.bytes().next().is_some_and(is_word);
+                    pattern += if apart || random(3) == 0 { " " } else { "" };
+                    pattern += &token;
+                    at += 1;
+                }
+                let Ok(shape) = Shape::new(&pattern) else { continue };
+                if !shape.find(&code, &|| false).is_empty() {
+                    found += 1;
+                    assert!(order(&shape).is_match(text).unwrap(), "{file}: {pattern}\n{}", shape.order());
+                }
+            }
+        }
+        assert!(found > 1_000, "only {found} patterns were found");
+    }
+
+    /// What the check before the parser lets pass.
+    #[test]
+    fn order_of_the_signs() {
+        let passes = |pattern: &str, text: &str| order(&Shape::new(pattern).unwrap()).is_match(text.as_bytes()).unwrap();
+        for (text, expected) in [
+            ("if (++i == n) { i = 0; }", true),
+            ("if(++i\n==n)\n\t{ i = 0;\n}", true),
+            ("if ( /* next */ ++i == n) { i = 0; }", true),
+            ("if (++i == n) { // again\n i = 0; }", true),
+            ("if (i == n) { i = 0; }", false),
+            ("i = 0; if (++i == n) {", false),
+        ] {
+            assert_eq!(passes("if (++$X == $Y) { $X = 0; }", text), expected, "{text}");
+        }
+        assert!(passes("f($X, b)", "f(a, b,)") && passes("f($X)", "f(a,\n)") && !passes("f($X, b)", "f(a, bc)"));
     }
 
     /// Many placeholders on a long list end in time.
