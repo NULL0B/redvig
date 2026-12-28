@@ -2,7 +2,7 @@
 
 `rg` finds text. An agent also asks: what does this file declare, where is this name declared, who uses it, and
 what is in this package. Five commands answer that from the syntax, for Java, C, Go, Python, JavaScript, TypeScript,
-Rust, C++, and Kotlin. `-t` takes the names of `rg -t` too: `ts` is `.ts` and `.tsx`, and `js` is `.js` and `.jsx`.
+Rust, C++, Kotlin, and C#. `-t` takes the names of `rg -t` too: `ts` is `.ts` and `.tsx`, and `js` is `.js` and `.jsx`.
 
 | Command | Answer |
 |---|---|
@@ -30,7 +30,7 @@ tree-sitter knows the syntax and no types. So:
 
 From a place in a file, `def` sorts by this reason:
 
-| Reason | Java, Kotlin | C, C++ | Go | Python, JavaScript, TypeScript, Rust |
+| Reason | Java, Kotlin, C# | C, C++ | Go | Python, JavaScript, TypeScript, Rust |
 |---|---|---|---|---|
 | `[same file]` | the file itself | the file itself | the file itself | the file itself |
 | `[imported]` | the class is imported by name, or it is a member of such a class | the header is included, or it is the definition of what an included header declares | the directory is imported | the file is imported |
@@ -40,7 +40,7 @@ From a place in a file, `def` sorts by this reason:
 | `[private there]` | `private` in another file | `static` in another `.c` file | a small first letter, in another directory | |
 
 - Candidates are of the language of the place. JavaScript and TypeScript use each other, and so do C and C++, and
-  Java and Kotlin. A Java `import static a.ShopKt.close` leads to the function `close` of the Kotlin package `a`.
+  Java and Kotlin. In C#, `[same package]` is also a namespace around that of the file. A Java `import static a.ShopKt.close` leads to the function `close` of the Kotlin package `a`.
 
 - A place on a parameter or a local variable gives that variable, and the line where its scope ends.
 - For a call, only what can be called is shown, and for a type only types, unless no declaration of the name fits.
@@ -85,7 +85,7 @@ In C++, a name has its namespaces, also in a definition outside of its class: `a
 
 | Language | Names |
 |---|---|
-| Java, Kotlin | the declared one |
+| Java, Kotlin, C# | the declared one: in C#, the namespace |
 | Go | the import path, from the nearest `go.mod` above the file or below `vendor`; the directory; the declared name |
 | Python | the dotted name `a.b`, from the chain of directories with an `__init__.py`; the directory |
 | Rust | the module `tokio::sync::mutex`: the crate from the nearest `Cargo.toml`, the rest from the path; the directory |
@@ -188,6 +188,9 @@ in JavaScript and C none does, since they name files.
 - Kotlin: the type that a call or a property has without naming it. A label is found by `return@name`, and `this@Name` is a use of
   the type. The uses in a `get()` or `set(value)` on a line of its own belong to the class around the property.
 - `await using x = ...` in TypeScript and JavaScript: `x` is shown as a use, and not known as a variable.
+- C#: operators, indexers, conversions, and finalizers are no declarations; the uses in them are found. What a `global using` in
+  another file opens is not known, so such a type is `[elsewhere]`. A second head for one body, in an `#else`, is no
+  declaration, and its names are uses.
 - C++: conversions such as `operator bool`, and that a member is private. `package` and `-p` know directories, not namespaces;
   a namespace is in the qualified name: `symbols --glob 'acme.shop.**'`.
 - Go files with `new(expression)`: the grammar does not know it yet and skips a part. In Kubernetes that is 257 of
@@ -326,7 +329,7 @@ were added, to within the noise of the measurement.
 Each further grammar, compiled alone for macOS arm64 with `-Os`: Go 0.21 MB, JavaScript 0.41 MB, Python 0.45 MB,
 Rust 1.11 MB. The first three take the macOS binary from 5.15 to 6.29 MB, and Rust to 7.48 MB.
 TypeScript is two grammars, for `.ts` and `.tsx`: 2.85 MB, and a binary of 10.37 MB. C++ takes
-3.44 MB, and the binary 13.84 MB. Kotlin is the largest, and takes it to 20.54 MB. A parser table packs to about a
+3.44 MB, and the binary 13.84 MB. Kotlin is the largest, and takes it to 20.54 MB. C# adds 6.6 MB, to 27.4 MB. A parser table packs to about a
 tenth in the download.
 The start of redvig and `rg` take the same time with the larger binary.
 
@@ -369,6 +372,28 @@ variables.
 - The parser does not see macros in three places where the grammar has none, and would lose the declaration:
   `class SHOP_API Shop {`, `SHOP_NAMESPACE_BEGIN` before a declaration, and `int size GUARDED_BY(lock);`. They are blanks for
   the parser, and still uses of the macro. Without this, 78 classes and 261 namespaces of Abseil were missing; now 6 and 1.
+
+## C#
+
+- **All branches of an `#if` count.** The grammar reads the first and skips the others. Where each branch is whole in itself, the lines
+  `#elif` and `#else` are blanks for the parser. Else, as with two heads for one body, each word of the skipped ones is a use
+  (`branches.rs`). So is each word that the parser did not understand.
+- `refs OldAttribute` also finds `[Old]`, and `def` from `[Old]` finds `OldAttribute`.
+- When a file has several namespaces, it has no package, and the qualified name of each declaration has its namespace.
+- The parameters of a class are no declarations, as in Kotlin, and those of a record are fields.
+
+Compared with the C# compiler (Roslyn), file by file, by line and name:
+
+| | files | declarations | not found | uses | not found |
+|---|---|---|---|---|---|
+| dotnet/runtime | 3,000 | 74,274 | 94 | 539,156 | 0 |
+| dotnet/runtime, other files | 3,000 | 73,553 | 21 | 554,556 | 0 |
+| dotnet/aspnetcore | 4,000 | 49,430 | 28 | 554,761 | 0 |
+
+The files without a found declaration have a second head in an `#else`, or something that the grammar does not know, such as an assignment to
+`__refvalue`. Of the uses, only those are counted as missing that are no local variable and not `nint` or `nuint`; the compiler alone
+cannot tell that for `foreach ((a, b) in all)`, which was checked by hand. redvig shows more: the names in branches that the compiler
+leaves out, labels of tuples and arguments, and parameters of classes.
 
 ## Corrections to the first proposal
 

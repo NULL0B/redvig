@@ -14,7 +14,7 @@ the repository has the word: then the answer is complete, and a search with grep
 - outline: the declarations of files with their lines, to read only the part you need.
 - code: code of a shape, such as `foo($X, null)`, also over several lines.
 - package: the files and the imports of a package.
-These know Java, Kotlin, C, C++, Go, Python, JavaScript, TypeScript, and Rust. For other files, and for text, comments, and \
+These know Java, Kotlin, C, C++, Go, Python, JavaScript, TypeScript, Rust, and C#. For other files, and for text, comments, and \
 strings, use rg: it takes the options of ripgrep.
 Each tool takes `args`, a list of arguments. [\"--help\"] prints all options.
 ";

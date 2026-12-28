@@ -288,6 +288,7 @@ crate.annotation(
     )
     for grammar in [
         "tree-sitter-c",
+        "tree-sitter-c-sharp",
         "tree-sitter-cpp",
         "tree-sitter-go",
         "tree-sitter-java",
