@@ -46,7 +46,7 @@
         <p>The same six questions with redvig {{ hugo.Data.speed.version }}. All {{ $d.agent_runs }} answers were the same as in the trial.</p>
         <p><strong>Claude Code</strong> answered each question with one call of <code>refs</code> over MCP: {{ $claude.seconds.mcp }} s instead of {{ $claude.seconds.none }} s for all six. One run each.</p>
         <p><strong>Codex</strong> gained when it called <code>redvig</code> in its shell, with six lines of instructions: {{ $codex.seconds.shell }} s instead of {{ $codex.seconds.none }} s. Two runs each. Over MCP it gained nothing: {{ $codex.seconds.mcp }} s and {{ div (float $codex.input_tokens.mcp) 1000 | printf "%.0f" }}k tokens, in one run each. So give Codex the command, not the server. <a href="{{ "/#connect" | relURL }}">How to do it</a></p>
-        <p>So few runs are a sign, not a result. We also used these questions to improve redvig.</p>
+        <p>So few runs are a sign, not a result. We also used these questions to improve redvig, and half of the Codex runs with the command were made after the others.</p>
         <a href="{{ $repo }}/agent/results/agents.json">All {{ $d.agent_runs }} runs ↗</a>
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Six questions with Claude Code and Codex">
