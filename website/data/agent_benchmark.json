@@ -1,4 +1,6 @@
 {
+ "agent_runs": 42,
+ "agent_hint": "This repository has an index. For questions about code use the shell command `redvig` before grep or rg:\nredvig refs NAME            every use, each with the function around it; the first line says whether text search finds more\nredvig refs -k call NAME    only the calls\nredvig refs -k inherit NAME what implements or extends it, at all levels\nredvig def NAME             where it is declared\nOne call is usually the whole answer. Do not repeat it with rg when its first line says that rg finds no more.\n",
  "series": [
   {
    "redvig": "0.9.1-g1bbb94117a02",
@@ -1666,44 +1668,78 @@
     {
      "name": "d-irqs",
      "none": {
-      "seconds": 12.9,
-      "input_tokens": 42748
+      "seconds": 13.3,
+      "input_tokens": 45791
      },
-     "new": {
-      "seconds": 8.3,
-      "input_tokens": 32076
+     "mcp": {
+      "seconds": 8.1,
+      "input_tokens": 32139
      }
     },
     {
      "name": "d-listeners",
      "none": {
-      "seconds": 13.7,
-      "input_tokens": 45012
+      "seconds": 21.6,
+      "input_tokens": 106906
      },
-     "new": {
-      "seconds": 7.0,
-      "input_tokens": 30976
+     "mcp": {
+      "seconds": 6.9,
+      "input_tokens": 31024
      }
     },
     {
      "name": "d-static",
      "none": {
-      "seconds": 9.2,
-      "input_tokens": 40704
+      "seconds": 9.9,
+      "input_tokens": 41162
      },
-     "new": {
-      "seconds": 5.7,
-      "input_tokens": 31218
+     "mcp": {
+      "seconds": 6.2,
+      "input_tokens": 31533
+     }
+    },
+    {
+     "name": "d-scope",
+     "none": {
+      "seconds": 10.7,
+      "input_tokens": 39234
+     },
+     "mcp": {
+      "seconds": 8.0,
+      "input_tokens": 33389
+     }
+    },
+    {
+     "name": "d-requests",
+     "none": {
+      "seconds": 10.3,
+      "input_tokens": 28611
+     },
+     "mcp": {
+      "seconds": 8.4,
+      "input_tokens": 35243
+     }
+    },
+    {
+     "name": "d-srcu",
+     "none": {
+      "seconds": 7.7,
+      "input_tokens": 27215
+     },
+     "mcp": {
+      "seconds": 7.0,
+      "input_tokens": 32908
      }
     }
    ],
+   "best": "mcp",
    "seconds": {
-    "none": 36,
-    "new": 21
+    "none": 74,
+    "mcp": 45
    },
    "input_tokens": {
-    "none": 128464,
-    "new": 94270
+    "none": 288919,
+    "mcp": 196236
    }
   },
   {
@@ -1713,44 +1749,104 @@
     {
      "name": "d-irqs",
      "none": {
-      "seconds": 36.5,
-      "input_tokens": 130754
+      "seconds": 38.45,
+      "input_tokens": 92350.0
      },
-     "new": {
-      "seconds": 23.6,
-      "input_tokens": 69948
+     "mcp": {
+      "seconds": 21.8,
+      "input_tokens": 70723
+     },
+     "shell": {
+      "seconds": 26.95,
+      "input_tokens": 52389.5
      }
     },
     {
      "name": "d-listeners",
      "none": {
-      "seconds": 27.7,
-      "input_tokens": 84433
+      "seconds": 37.05,
+      "input_tokens": 69422.5
      },
-     "new": {
-      "seconds": 22.9,
-      "input_tokens": 77767
+     "mcp": {
+      "seconds": 46.6,
+      "input_tokens": 87492
+     },
+     "shell": {
+      "seconds": 28.35,
+      "input_tokens": 57257.5
      }
     },
     {
      "name": "d-static",
      "none": {
-      "seconds": 16.7,
-      "input_tokens": 47782
+      "seconds": 19.5,
+      "input_tokens": 47667.5
      },
-     "new": {
-      "seconds": 18.6,
-      "input_tokens": 64959
+     "mcp": {
+      "seconds": 47.8,
+      "input_tokens": 65038
+     },
+     "shell": {
+      "seconds": 16.15,
+      "input_tokens": 31453.5
+     }
+    },
+    {
+     "name": "d-scope",
+     "none": {
+      "seconds": 26.75,
+      "input_tokens": 41870.5
+     },
+     "mcp": {
+      "seconds": 40.3,
+      "input_tokens": 85033
+     },
+     "shell": {
+      "seconds": 22.450000000000003,
+      "input_tokens": 33242.0
+     }
+    },
+    {
+     "name": "d-requests",
+     "none": {
+      "seconds": 34.900000000000006,
+      "input_tokens": 49152.5
+     },
+     "mcp": {
+      "seconds": 24.4,
+      "input_tokens": 66328
+     },
+     "shell": {
+      "seconds": 18.5,
+      "input_tokens": 32639.0
+     }
+    },
+    {
+     "name": "d-srcu",
+     "none": {
+      "seconds": 24.299999999999997,
+      "input_tokens": 43726.0
+     },
+     "mcp": {
+      "seconds": 22.2,
+      "input_tokens": 68811
+     },
+     "shell": {
+      "seconds": 19.15,
+      "input_tokens": 43089.5
      }
     }
    ],
+   "best": "shell",
    "seconds": {
-    "none": 81,
-    "new": 65
+    "none": 181,
+    "mcp": 203,
+    "shell": 132
    },
    "input_tokens": {
-    "none": 262969,
-    "new": 212674
+    "none": 344189,
+    "mcp": 443425,
+    "shell": 250071
    }
   }
  ],
