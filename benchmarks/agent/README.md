@@ -133,7 +133,7 @@ python3 benchmarks/agent/agentbench.py report --series first
 - `results/0.8.1.json` and `results/0.9.1.json`: every run of the two series, without its transcript.
 - `results/trials.json`: every run of the three trials before and after 0.9.1, with their questions. These trials have no truth: their
   answers were compared with each other. They used the harness of this directory with other images and questions.
-- `results/agents.json`: a first look at Claude Code and Codex, three questions once each. It is no benchmark.
+- `results/agents.json`: a first look at Claude Code and Codex with redvig 0.11.1, six questions, one or two runs each. It is no benchmark.
 - `results/index.json`: three builds of each index.
 - `export.py` makes the first file from a series, and `website/data/agent_benchmark.json` from all of them. A test fails when
   the website does not match the runs.
