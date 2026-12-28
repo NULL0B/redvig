@@ -105,10 +105,14 @@ def agents(file):
     for key, agent in data["agents"].items():
         row = dict(agent, questions=[])
         for q in dict.fromkeys(r["question"] for r in data["runs"]):
-            row["questions"].append({"name": q, **{r["variant"]: {m: r[m] for m in ("seconds", "input_tokens")}
-                                                   for r in data["runs"] if (r["agent"], r["question"]) == (key, q)}})
+            mine = [r for r in data["runs"] if (r["agent"], r["question"]) == (key, q)]
+            variants = list(dict.fromkeys(r["variant"] for r in mine))
+            row["questions"].append({"name": q, **{v: {m: median(r[m] for r in mine if r["variant"] == v)
+                                                       for m in ("seconds", "input_tokens")} for v in variants}})
+        # The way to call redvig that the website recommends for this agent.
+        row["best"] = "shell" if "shell" in variants else "mcp"
         for m in ("seconds", "input_tokens"):
-            row[m] = {v: round(sum(q[v][m] for q in row["questions"])) for v in ("none", "new")}
+            row[m] = {v: round(sum(q[v][m] for q in row["questions"])) for v in variants}
         out.append(row)
     return out
 
@@ -122,7 +126,8 @@ def index(file):
 
 def everything():
     results = HERE / "results"
-    return {"series": site(sorted(results.glob("[0-9]*.json"), reverse=True)), "trials": trials(results / "trials.json"),
+    others = json.loads((results / "agents.json").read_text())
+    return {"agent_runs": len(others["runs"]), "agent_hint": others["hint"], "series": site(sorted(results.glob("[0-9]*.json"), reverse=True)), "trials": trials(results / "trials.json"),
             "agents": agents(results / "agents.json"), "index": index(results / "index.json")}
 
 

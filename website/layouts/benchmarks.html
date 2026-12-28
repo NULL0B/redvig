@@ -42,20 +42,23 @@
     <section class="measured wrap" id="agents" aria-labelledby="agents-title">
       <div>
         <h2 id="agents-title">Claude Code and Codex: a first look.</h2>
-        <p>Three of the six questions, once with each agent, with redvig 0.9.1 over MCP. All answers were the same as in the trial.</p>
-        <p>One run says little, so take this as a sign and not as a result. Claude Code answered each question with a single call of <code>refs</code>. Codex was faster on two of the three.</p>
-        <a href="{{ $repo }}/agent/results/agents.json">All 12 runs ↗</a>
+        {{- $claude := index $d.agents 0 }}{{ $codex := index $d.agents 1 }}
+        <p>The same six questions with redvig {{ hugo.Data.speed.version }}. All {{ $d.agent_runs }} answers were the same as in the trial.</p>
+        <p><strong>Claude Code</strong> answered each question with one call of <code>refs</code> over MCP: {{ $claude.seconds.mcp }} s instead of {{ $claude.seconds.none }} s for all six. One run each.</p>
+        <p><strong>Codex</strong> gained when it called <code>redvig</code> in its shell, with six lines of instructions: {{ $codex.seconds.shell }} s instead of {{ $codex.seconds.none }} s. Two runs each. Over MCP it gained nothing: {{ $codex.seconds.mcp }} s and {{ div (float $codex.input_tokens.mcp) 1000 | printf "%.0f" }}k tokens, in one run each. So give Codex the command, not the server. <a href="{{ "/#connect" | relURL }}">How to do it</a></p>
+        <p>So few runs are a sign, not a result. We also used these questions to improve redvig.</p>
+        <a href="{{ $repo }}/agent/results/agents.json">All {{ $d.agent_runs }} runs ↗</a>
       </div>
-      <div class="scroll" tabindex="0" role="region" aria-label="Three questions with Claude Code and Codex">
+      <div class="scroll" tabindex="0" role="region" aria-label="Six questions with Claude Code and Codex">
         <table class="data">
           <thead><tr><th scope="col">Function or interface asked for</th><th scope="col">Time, s<small>without → with</small></th><th scope="col">Input tokens, k<small>without → with</small></th></tr></thead>
-          {{- range $d.agents }}
+          {{- range $agent := $d.agents }}{{ $v := .best }}
           <tbody>
-            <tr><th scope="rowgroup" colspan="3">{{ .name }} <small>{{ .model }}</small></th></tr>
-            {{- range .questions }}
-            <tr><th scope="row"><code>{{ replace (index hugo.Data.agent_tasks.questions .name) "_" "_<wbr>" | safeHTML }}</code></th><td>{{ .none.seconds | printf "%.0f" }} → {{ .new.seconds | printf "%.0f" }}</td><td>{{ div (float .none.input_tokens) 1000 | printf "%.0f" }} → {{ div (float .new.input_tokens) 1000 | printf "%.0f" }}</td></tr>
+            <tr><th scope="rowgroup" colspan="3">{{ .name }} <small>{{ .model }}, {{ if eq $v "shell" }}redvig in the shell{{ else }}redvig over MCP{{ end }}</small></th></tr>
+            {{- range .questions }}{{ $with := index . $v }}{{ if not (index hugo.Data.agent_tasks.questions .name) }}{{ errorf "agent_tasks.toml has no name for %s" .name }}{{ end }}
+            <tr><th scope="row"><code>{{ replace (index hugo.Data.agent_tasks.questions .name) "_" "_<wbr>" | safeHTML }}</code></th><td>{{ .none.seconds | printf "%.0f" }} → {{ $with.seconds | printf "%.0f" }}</td><td>{{ div (float .none.input_tokens) 1000 | printf "%.0f" }} → {{ div (float $with.input_tokens) 1000 | printf "%.0f" }}</td></tr>
             {{- end }}
-            <tr class="sum"><th scope="row">All three</th><td>{{ .seconds.none }} → {{ .seconds.new }}</td><td>{{ div (float .input_tokens.none) 1000 | printf "%.0f" }} → {{ div (float .input_tokens.new) 1000 | printf "%.0f" }}</td></tr>
+            <tr class="sum"><th scope="row">All six</th><td>{{ .seconds.none }} → {{ index .seconds $v }}</td><td>{{ div (float .input_tokens.none) 1000 | printf "%.0f" }} → {{ div (float (index .input_tokens $v)) 1000 | printf "%.0f" }}</td></tr>
           </tbody>
           {{- end }}
         </table>
