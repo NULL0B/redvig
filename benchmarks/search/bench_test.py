@@ -87,6 +87,7 @@ class BenchTest(unittest.TestCase):
             self.assertEqual(row["refs_ms"], round(median(ms["refs"]["redvig"])))
             if "grep" in ms:
                 self.assertEqual(row["grep_ms"], round(median(ms["grep"]["grep"])))
+                self.assertEqual(row["redvig_grep_ms"], round(median(ms["grep"]["redvig"])))
 
 
 if __name__ == "__main__":

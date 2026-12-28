@@ -100,7 +100,7 @@ grep -qF 'mailto:poc@redvig.dev' "$site/pricing/index.html" || fail 'pricing/ ha
 # The agent runs: rendered on both pages, with the losses and the way to the data.
 for page in index.html benchmarks/index.html; do
   grep -q 'Six questions about large repositories' "$site/$page" || fail "$page does not show the agent runs"
-  grep -qi 'no proven' "$site/$page" || fail "$page does not say where there was no gain"
+  grep -qi 'no clear difference' "$site/$page" || fail "$page does not say where there was no gain"
 done
 grep -q 'benchmarks/agent/results' "$site/benchmarks/index.html" || fail 'the benchmarks page does not link its data'
 grep -q 'NaN\|<no value>\|%!' "$site/benchmarks/index.html" "$site/index.html" && fail 'a number is missing on a page'

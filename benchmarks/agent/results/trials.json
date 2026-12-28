@@ -1,5 +1,5 @@
 {
- "comment": "Three trials of texts and tool lists on six questions that are not in the benchmark. The answers were compared with each other, not with a truth.",
+ "comment": "Three trials of texts and tool lists on six questions that are not in the benchmark. The answers were compared with each other, not with a truth. other_form: runs that named the same functions with their type, such as Kubelet.SyncPod for SyncPod.",
  "questions": {
   "d-listeners": {
    "repository": "keycloak",
@@ -1089,7 +1089,11 @@
     "d-scope": 1,
     "d-srcu": 1,
     "d-static": 2
-   }
+   },
+   "other_form": [
+    "d-static full 2",
+    "d-static few 1"
+   ]
   },
   {
    "date": "2026-12-26",
@@ -2676,7 +2680,10 @@
     "d-scope": 1,
     "d-srcu": 1,
     "d-static": 2
-   }
+   },
+   "other_form": [
+    "d-static new 1"
+   ]
   }
  ]
 }
