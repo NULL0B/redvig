@@ -96,6 +96,9 @@ In C++, a name has its namespaces, also in a definition outside of its class: `a
   name of Go. When several packages declare it, as with `package v1`, they are listed. When NAME has no files itself, the
   packages below it are listed.
 - Tests in `package shop_test` are a package of their own, `example.org/shop_test`. The directory has both.
+- `outline` reads the file, and takes its declarations from the index when that has the same contents, byte for byte.
+  Nothing else is compared with the disk, so it is as fast in any repository. An edited file, one that the index does
+  not have, and `FILE:LINE` are parsed: 7 to 140 ms, most of it to compile the query of the language.
 - `outline` begins with the package: `package scheduler (k8s.io/kubernetes/pkg/scheduler)`. It has no such line where
   the directory is the only name.
 - A Rust file is a module of its own. The crate is the name in `[lib]`, or else in `[package]`, with `_` for `-`. Each file in
@@ -300,7 +303,7 @@ Release build, Apple M-series with 18 cores, other work running; medians of 11 r
 | `symbols --qualified`, or a glob with a dot | 15–27 ms | 0.3 s |
 | `refs NAME` | 14 ms | 53 ms; 106 ms for 212,622 uses |
 | `package`, `package NAME` | 13 ms, 13 ms | 62 ms, 58 ms |
-| `outline` | 10 ms | 30 ms |
+| `outline` of an unchanged file, any language | 3–4 ms | 3–4 ms |
 | for comparison: `rg -l NAME` | 16 ms | 69 ms |
 | `symbols` after the edit of one file | 24 ms | 89 ms |
 | `symbols` after a renewal for 300 new files | 0.24 s | 0.24 s |

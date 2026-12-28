@@ -455,8 +455,8 @@ impl Place {
     }
 }
 
-/// Reads and parses one file.
-fn parse(cx: &Context, arg: &str) -> Answer<(PathBuf, usize, Vec<u8>, Parsed)> {
+/// Reads one source file.
+fn read(cx: &Context, arg: &str) -> Answer<(PathBuf, Vec<u8>)> {
     let path = tree::real_path(&cx.cwd.join(arg)).map_err(|e| format!("{arg}: {}", reason(&e)))?;
     let name = path_bytes(&path);
     if !languages::is_source(&name) {
@@ -465,10 +465,20 @@ fn parse(cx: &Context, arg: &str) -> Answer<(PathBuf, usize, Vec<u8>, Parsed)> {
         return Err(format!("{arg}: not a source file of a known language ({})", known.join(", ")));
     }
     let text = crate::index::read_regular(&path).map_err(|e| format!("{arg}: {}", reason(&e)))?;
-    let language = languages::of(&name, &text);
-    let parsed = language.and_then(|l| Some((l, Extractor::default().parse(l, &text)?)));
-    let (language, parsed) = parsed.ok_or_else(|| format!("{arg}: too large or too complicated for symbols; use rg and sed"))?;
+    Ok((path, text))
+}
+
+/// Reads and parses one file.
+fn parse(cx: &Context, arg: &str) -> Answer<(PathBuf, usize, Vec<u8>, Parsed)> {
+    let (path, text) = read(cx, arg)?;
+    let (language, parsed) = parsed(&path, &text, arg)?;
     Ok((path, language, text, parsed))
+}
+
+fn parsed(path: &Path, text: &[u8], arg: &str) -> Answer<(usize, Parsed)> {
+    let language = languages::of(&path_bytes(path), text);
+    let parsed = language.and_then(|l| Some((l, Extractor::default().parse(l, text)?)));
+    parsed.ok_or_else(|| format!("{arg}: too large or too complicated for symbols; use rg and sed"))
 }
 
 /// `FILE:LINE[:COL]` where that file exists, else a name.
@@ -1503,10 +1513,13 @@ struct Outline<'a> {
 
 impl<'a> Outline<'a> {
     fn new(cx: &Context, file: &'a str, wanted: &[usize]) -> Answer<Self> {
-        // One file is parsed faster than an index is checked, and an ignored one is not in it.
-        let (path, language, source, parsed) = parse(cx, file)?;
+        let (path, source) = read(cx, file)?;
         let root = Repository::around(cx, path.parent().unwrap_or(&path)).root;
         let place = path.strip_prefix(&root).map(path_bytes).unwrap_or_default();
+        // To parse is slow only at the start, when the query of the language is compiled. The index is not compared with
+        // the disk, only this file with its contents there; an ignored file is not in it.
+        let known = cx.home.as_deref().filter(|_| wanted.is_empty()).and_then(|home| crate::symbols::stored(home, &root, &place, &source));
+        let (language, parsed) = known.map_or_else(|| parsed(&path, &source, file), Ok)?;
         let declared = parsed.package.as_ref().map(|p| &source[p.clone()]);
         let package = Packages::new(&root).of(LANGUAGES[language].naming, &place, declared);
         let package = match (&package.declared, &package.name) {
