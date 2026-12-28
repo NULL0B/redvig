@@ -1,7 +1,7 @@
 # The speed section of the homepage, from benchmarks/search/warm.json: medians over random names, warm index and warm file
-# cache, on a Mac with Apple silicon, measured on 2026-12-27. //benchmarks/search:bench_test compares them. ms: whole command.
+# cache, on a Mac with Apple silicon, measured on 2026-12-28. //benchmarks/search:bench_test compares them. ms: whole command.
 # worktree: a new worktree of Kubernetes, one refs of a common name; the first answer, and the next ones. Median of 4.
-version = "0.10.1"
+version = "0.11.1"
 ripgrep = "16.0.0"
 names = 12
 names_large = 6
@@ -10,30 +10,30 @@ worktree_next_ms = 24
 [[search]]
 repository = "Linux"
 files = 98261
-grep_ms = 7937
-redvig_grep_ms = 52
-rg_ms = 573
-redvig_ms = 52
-refs_ms = 68
+grep_ms = 10393
+redvig_grep_ms = 53
+rg_ms = 580
+redvig_ms = 55
+refs_ms = 64
 [[search]]
 repository = "Kubernetes"
 files = 32126
-grep_ms = 1611
-redvig_grep_ms = 23
-rg_ms = 227
+grep_ms = 1713
+redvig_grep_ms = 24
+rg_ms = 221
 redvig_ms = 24
 refs_ms = 28
 [[search]]
 repository = "Keycloak"
 files = 13692
-grep_ms = 886
-redvig_grep_ms = 19
-rg_ms = 115
+grep_ms = 880
+redvig_grep_ms = 20
+rg_ms = 110
 redvig_ms = 19
 refs_ms = 24
 [[search]]
 repository = "intellij-community"
 files = 298191
-rg_ms = 3493
-redvig_ms = 631
-refs_ms = 737
+rg_ms = 3518
+redvig_ms = 31
+refs_ms = 52
