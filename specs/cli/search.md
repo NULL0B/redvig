@@ -83,16 +83,14 @@ one process do that at a time.
 The files of the old index are deleted then; on Windows, where a mapped file cannot be deleted, at the next
 renewal after no process has them open.
 
-**Large repositories on macOS.** macOS keeps the state of 263,168 files in memory. Beyond that, asking for the state of
-each file takes ten times as long. So with 150,000 files or more, the change journal of macOS (FSEvents) names what to
-compare. The journal is some milliseconds behind the disk: each command makes a small file next to the index, and waits
-until the journal has it. When the journal lost events, does not answer in 0.8 seconds, or is on another volume, the
-command compares everything. It also does so 10 minutes after the last time. A query renews the mark from which it
-reads after 2,000 events of the system. `REDVIG_JOURNAL=0` turns the journal off.
-
-In smaller repositories the command compares every file: 26 to 53 ms for a whole `redvig def` with 50,000 to 122,000
-files. The journal would mostly answer in 25 ms, but every fourth or fifth time in 0.2 seconds. The first command after work
-in another large repository takes 0.2 to 0.4 seconds, since macOS then has to read the state of the files again.
+**Large repositories on macOS.** To compare 98,000 files with the disk (Linux) takes 30 ms more than to ask what
+changed. And macOS keeps the state of 263,168 files in memory. Beyond that, asking for the state of each file takes ten
+times as long. So with 50,000 files or more, the change journal of macOS (FSEvents) names what to compare. The journal
+is some milliseconds behind the disk: each command makes a small file next to the index, and waits until the journal has
+it. When the journal lost events, does not answer in time, or is on another volume, the command compares everything. It
+also does so 10 minutes after the last time. In time means 50 ms up to 150,000 files, where comparing takes no longer
+than a slow answer, and 0.8 seconds above. A query that reads from a mark renews it after 2,000 events of the system:
+from a mark of some minutes ago the journal needs 0.1 to 0.3 seconds. `REDVIG_JOURNAL=0` turns the journal off.
 
 Known limits of the journal, for at most these 10 minutes: what a program wrote to a file that it still holds open is seen when it
 closes the file. A change of a file that got a second name (a hard link) since the last whole comparison can be missed.
