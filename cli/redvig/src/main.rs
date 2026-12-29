@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod alloc;
 mod cancel;
 mod commands;
 mod contain;
@@ -18,6 +20,8 @@ mod updater;
 mod version;
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    alloc::use_in_c();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = commands::run(
         &args,

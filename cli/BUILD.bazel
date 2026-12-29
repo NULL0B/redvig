@@ -41,7 +41,10 @@ _CORE_DEPS = [
     "@crates//:tree-sitter-python",
     "@crates//:tree-sitter-rust",
     "@crates//:tree-sitter-typescript",
-]
+] + select({
+    "@platforms//os:linux": ["@crates//:libmimalloc-sys"],
+    "//conditions:default": [],
+})
 
 _GUIDE_EXAMPLES_SRCS = [
     "redvig/src/ide/guide.rs",

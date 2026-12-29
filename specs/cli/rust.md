@@ -109,9 +109,13 @@ before the code that uses it is merged. Expected candidates, each with a reason:
   hybrid `ssh-mldsa44-ed25519` signatures of [../distribution/signing.md](../distribution/signing.md).
   OpenSSH's own test vector is in `cli/redvig/testdata/openssh/`. Never fall back to Ed25519 alone.
 
-- `tree-sitter` and a crate for each language — the parsers of [symbols.md](symbols.md). They are the only C code
-  in the core. Bazel compiles it with the toolchain of the target, not the build scripts of the crates; it needs
-  the headers of the C library and nothing else, also on macOS.
+- `tree-sitter` and a crate for each language — the parsers of [symbols.md](symbols.md). Bazel compiles
+  their C code with the toolchain of the target, not the build scripts of the crates; it needs the headers of the C
+  library and nothing else, also on macOS.
+- `libmimalloc-sys`, on Linux only — the allocator mimalloc, also C, for Rust and for tree-sitter
+  (`cli/redvig/src/alloc.rs`). The allocator of musl has one lock for all threads. In a container with 18 cores and
+  32,000 files (Kubernetes) the threads waited for it in the kernel: 47 s for the index of symbols, 1.7 s with
+  mimalloc; 210 ms for a warm `rg`, 41 ms with mimalloc. There is no other C code in the core.
 
 There is no HTTP or TLS crate: the updater downloads with the system's `curl`, as the install scripts
 do ([../distribution/updates.md](../distribution/updates.md)). A Rust TLS stack would bring C and

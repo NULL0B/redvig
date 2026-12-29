@@ -1,0 +1,61 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "file",
+      "bom-ref": "libmimalloc-sys",
+      "supplier": {
+        "name": "Octavian Oncescu; mimalloc: Microsoft Corporation, Daan Leijen",
+        "url": [
+          "https://github.com/purpleprotocol/mimalloc_rust"
+        ]
+      },
+      "authors": [
+        {
+          "name": "Octavian Oncescu"
+        },
+        {
+          "name": "Daan Leijen"
+        }
+      ],
+      "name": "libmimalloc-sys",
+      "version": "0.1.49",
+      "description": "The allocator mimalloc of Microsoft, for Rust",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "text": {
+              "contentType": "text/plain",
+              "content": "Copyright 2019 Octavian Oncescu\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nmimalloc, in c_src/mimalloc:\n\nMIT License\n\nCopyright (c) 2018-2025 Microsoft Corporation, Daan Leijen\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+            }
+          }
+        }
+      ],
+      "copyright": "Copyright 2019 Octavian Oncescu; Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen",
+      "purl": "pkg:cargo/libmimalloc-sys@0.1.49",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/microsoft/mimalloc"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/purpleprotocol/mimalloc_rust"
+        }
+      ],
+      "properties": [
+        {
+          "name": "redvig:license-expression",
+          "value": "MIT"
+        },
+        {
+          "name": "redvig:usage",
+          "value": "bundled"
+        }
+      ]
+    }
+  }
+}
