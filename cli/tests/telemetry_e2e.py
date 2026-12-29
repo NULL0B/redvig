@@ -328,6 +328,12 @@ def test_the_question():
     home = Home(allowed=False)
     asked = [day for day in [DAY, DAY, DAY + 1, DAY + 2, DAY + 3] if "May redvig" in in_terminal(home, b"\x04", "ls", ".", day=day)]
     assert asked == [DAY, DAY + 1, DAY + 2] and home.files() == ["telemetry-asked"], (asked, home.files())
+    # The install script gives redvig no standard input, and still a person can answer. An update asks nobody.
+    install = {"REDVIG_MODULES": "redvig", "REDVIG_MODULE_REDVIG": core, "REDVIG_INSTALL_SCRIPT_ID": "test", "SHELL": "/bin/sh"}
+    for update, answer in [({"REDVIG_UPDATE": "1"}, False), ({}, True)]:
+        home = Home(allowed=False)
+        text = in_terminal(home, b"y\n", "install", "redvig", piped=True, **install, **update)
+        assert ("May redvig" in text) == answer == os.path.exists(home.file("telemetry-allowed")), (update, text)
     # Not in a pipe, not for an agent, and not when a switch has already answered.
     home = Home(allowed=False)
     assert "May redvig" not in in_terminal(home, b"y\n", "ls", ".", piped=True)
