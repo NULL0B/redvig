@@ -6,7 +6,7 @@ use std::io::Write;
 use std::ops::Range;
 
 use grep_matcher::Matcher;
-use grep_regex::RegexMatcher;
+use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use ignore::overrides::OverrideBuilder;
 use lexopt::Arg::{Long, Short, Value};
 use rayon::prelude::*;
@@ -50,6 +50,8 @@ enum Seen {
 struct Search<'a> {
     shape: Shape,
     words: Vec<RegexMatcher>,
+    /// None when the pattern is too long for one.
+    order: Option<RegexMatcher>,
     languages: Vec<&'static str>,
     names_only: bool,
     stop: &'a (dyn Fn() -> bool + Sync),
@@ -82,6 +84,7 @@ pub fn code(cx: &Context, args: Vec<OsString>, io: &mut Io) -> Result<i32, Strin
     let patterns: Vec<_> = shape.words().iter().map(pattern).collect();
     let query = patterns.iter().map(|p| p.query()).fold(crate::index::trigram::Query::All, |a, b| a.and(b));
     let words = patterns.iter().map(|p| p.matcher(true)).collect::<Result<Vec<_>, _>>()?;
+    let order = RegexMatcherBuilder::new().unicode(false).build(&shape.order()).ok();
     let filter = Filter { overrides: globs.build().map_err(|e| e.to_string())?, ..Default::default() };
 
     let mut failed = false;
@@ -94,7 +97,7 @@ pub fn code(cx: &Context, args: Vec<OsString>, io: &mut Io) -> Result<i32, Strin
     entries.retain(|e| languages::is_source(&path_bytes(&e.abs())));
     let cancel = io.out.cancel.clone();
     let stop = move || cancel.cancelled();
-    let search = Search { shape, words, languages, names_only, stop: &stop };
+    let search = Search { shape, words, order, languages, names_only, stop: &stop };
     let (mut matches, mut left_out) = (0, 0);
     // A window at a time, so that a full output stops the work.
     'windows: for window in entries.chunks(rayon::current_num_threads() * 64) {
@@ -150,6 +153,9 @@ impl Search<'_> {
         }
         let Some(language) = languages::of(&path_bytes(&entry.abs()), &content) else { return Seen::Nothing };
         if !self.languages.is_empty() && !self.languages.contains(&LANGUAGES[language].name) {
+            return Seen::Nothing;
+        }
+        if self.order.as_ref().is_some_and(|o| !o.is_match(&content).unwrap_or(true)) {
             return Seen::Nothing;
         }
         let Some(tree) = extractor.tree(language, &content) else { return Seen::LeftOut };
