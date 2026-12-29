@@ -205,9 +205,9 @@ An agent must not take a name for unused because it searched in the wrong place.
 
 ## Files
 
-Symbols belong to the [text index](search.md#index): each shard `<id>.shard` gets a file `<id>.symbols` next to
-it, with what the files of that shard declare and use. The first command that needs symbols writes them. **A
-repository where nobody asks for symbols pays nothing.**
+Symbols belong to the [text index](search.md#index): each shard `<id>.shard` gets a file
+`<id>.<fingerprint>.symbols` next to it, with what the files of that shard declare and use. The first command that
+needs symbols writes them. **A repository where nobody asks for symbols pays nothing.**
 
 The manifest, the check of the disk, the renewal, and the deletion are those of the text index. A file that
 changed since is parsed for the one command, into a table of the same form in memory. Without an index, all
@@ -238,8 +238,9 @@ Nothing is read into a graph in memory first.
   would make it wrong. `def` and `refs` find it by name when they are asked.
 - **Damage.** Every offset and number is checked when it is read. A wrong one marks the table as damaged; the
   file is deleted, built again, and the command asked again. A changed bit that stays in range is not noticed.
-- **Fingerprint.** It covers the format, the grammars, and the queries. A file from another version of redvig is
-  built again.
+- **Fingerprint.** It covers the format, the grammars, and the queries. It is in the name of the file
+  too: after an update an agent may still run the old redvig, and each version keeps its own symbols. Those of another
+  version are deleted when they are older than three days and the index or its symbols are written.
 
 ## Limits
 

@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 
 use serde_json::{Value, json};
@@ -1193,6 +1193,41 @@ fn a_text_search_builds_no_symbols() {
     assert_eq!(repo.ok(&["index", "clear"]), "deleted\n");
     assert_eq!(repo.symbol_files().len(), 0);
     assert!(repo.all_same().contains("shop.Shop"));
+}
+
+/// After an update an agent may still run the old redvig: each version keeps its symbols.
+#[test]
+fn another_version_keeps_its_symbols() {
+    let repo = Repo::new("versions");
+    repo.all_same();
+    let ours = repo.symbol_files();
+    let id = |p: &Path| p.file_name().unwrap().to_str().unwrap().split('.').next().unwrap().to_string();
+    // The names of 0.13 and before, and those of now with another fingerprint.
+    let others = |ours: &[PathBuf]| ours.iter().flat_map(|p| ["", ".0123456789abcdef"].map(|f| p.with_file_name(format!("{}{f}.symbols", id(p))))).collect::<Vec<_>>();
+    let theirs = others(&ours);
+    theirs.iter().for_each(|p| fs::write(p, "of another version").unwrap());
+    let there = |files: &[PathBuf]| files.iter().filter(|p| p.exists()).count();
+    let modified = |files: &[PathBuf]| files.iter().map(|p| fs::metadata(p).unwrap().modified().unwrap()).collect::<Vec<_>>();
+    let before = modified(&ours);
+    repo.all_same();
+    // Neither reads, writes, nor deletes what is of the other.
+    assert_eq!((modified(&ours), there(&theirs)), (before, theirs.len()));
+    for p in &ours {
+        fs::remove_file(p).unwrap();
+    }
+    repo.all_same();
+    assert_eq!((there(&ours), there(&theirs)), (ours.len(), theirs.len()));
+
+    // Old ones go when symbols are written.
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(4 * 24 * 3600);
+    for p in &theirs {
+        fs::File::options().write(true).open(p).unwrap().set_modified(old).unwrap();
+    }
+    repo.all_same();
+    assert_eq!(there(&theirs), theirs.len());
+    fs::remove_file(&ours[0]).unwrap();
+    repo.all_same();
+    assert_eq!((there(&ours), there(&theirs)), (ours.len(), 0));
 }
 
 #[test]
