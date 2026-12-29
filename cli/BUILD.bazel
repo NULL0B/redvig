@@ -329,7 +329,8 @@ rust_test(
 # The calls that coding agents make, with their complete answers.
 rust_test(
     name = "agent_calls_test",
-    size = "small",
+    # CI's Macs need about a minute.
+    size = "medium",
     srcs = ["redvig/tests/agent_calls.rs"],
     crate_root = "redvig/tests/agent_calls.rs",
     crate_name = "redvig_agent_calls_test",
