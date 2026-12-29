@@ -42,6 +42,10 @@ tree-sitter-python = "=0.25.0"
 tree-sitter-rust = "=0.24.2"
 tree-sitter-typescript = "=0.23.2"
 
+# musl's allocator has one lock for all threads: with it, more threads make the index slower (src/alloc.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+libmimalloc-sys = "=0.1.49"
+
 [features]
 # Test-only: the updater reads its URL, keys, and timings from
 # REDVIG_TEST_UPDATE_*, `ide download` its server from REDVIG_TEST_IDE_*, and

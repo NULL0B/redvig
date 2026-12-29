@@ -278,6 +278,26 @@ crate.annotation(
     link_deps = [":c_code"],
 )
 
+# mimalloc, the allocator on Linux: one file that includes the others, with the defines of its build script.
+crate.annotation(
+    additive_build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "c_code",
+    srcs = ["c_src/mimalloc/v3/src/static.c"],
+    hdrs = glob(["c_src/mimalloc/v3/include/**/*.h"]),
+    textual_hdrs = glob(["c_src/mimalloc/v3/src/**/*.c", "c_src/mimalloc/v3/src/**/*.h"], exclude = ["c_src/mimalloc/v3/src/static.c"]),
+    copts = ["-std=gnu11", "-w", "-fvisibility=hidden", "-O2", "-ftls-model=initial-exec"],
+    includes = ["c_src/mimalloc/v3/include", "c_src/mimalloc/v3/src"],
+    local_defines = ["MI_DEBUG=0", "MI_BUILD_RELEASE", "NDEBUG"],
+)
+""",
+    crate = "libmimalloc-sys",
+    gen_build_script = "off",
+    link_deps = [":c_code"],
+)
+
 # A grammar: src/parser.c, and src/scanner.c where the language needs one.
 [
     crate.annotation(

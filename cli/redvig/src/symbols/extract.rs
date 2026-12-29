@@ -20,8 +20,8 @@ pub const VERSION: u32 = 8;
 /// quarter of all its bytes.
 pub const MAX_SIZE: usize = 2 * 1024 * 1024;
 /// Error recovery on dense garbage takes time that grows with the square of its
-/// length. Real files need at most 0.2 µs for a byte, so only garbage and a
-/// stopped machine come near this limit; for the second case there is a second try.
+/// length. Real files need at most 0.2 µs for a byte, so only garbage comes near this limit.
+/// It is time of the processor: on a busy machine a file would else be left out of the index, and stay out.
 const TIME: Duration = Duration::from_secs(2);
 const TIME_PER_BYTE: Duration = Duration::from_micros(3);
 /// Unfinished matches of the query at one time.
@@ -145,12 +145,53 @@ fn blank<'a>(text: &'a [u8], hidden: &[Range<usize>]) -> Cow<'a, [u8]> {
 }
 
 /// When the work on a file is given up.
-fn limit(text: &[u8]) -> Instant {
-    Instant::now() + TIME + TIME_PER_BYTE * text.len() as u32
+struct Limit {
+    /// The clock is cheap to ask. The time of the processor is never ahead of it.
+    clock: Instant,
+    cpu: Duration,
 }
 
-fn go_on(end: Instant) -> ControlFlow<()> {
-    if Instant::now() > end { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+impl Limit {
+    fn new(text: &[u8]) -> Limit {
+        let time = TIME + TIME_PER_BYTE * text.len() as u32;
+        Limit { clock: Instant::now() + time, cpu: cpu_time() + time }
+    }
+
+    fn go_on(&self) -> ControlFlow<()> {
+        if Instant::now() > self.clock && cpu_time() > self.cpu { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+    }
+}
+
+/// How long this thread has been running on a processor.
+#[cfg(unix)]
+fn cpu_time() -> Duration {
+    #[repr(C)]
+    struct Time {
+        seconds: std::ffi::c_long,
+        nanos: std::ffi::c_long,
+    }
+    unsafe extern "C" {
+        fn clock_gettime(clock: i32, time: *mut Time) -> i32;
+    }
+    const THREAD: i32 = if cfg!(target_os = "macos") { 16 } else { 3 };
+    let mut time = Time { seconds: 0, nanos: 0 };
+    // SAFETY: both systems are 64-bit, where the two fields of `timespec` are of this type.
+    unsafe { clock_gettime(THREAD, &mut time) };
+    Duration::new(time.seconds as u64, time.nanos as u32)
+}
+
+#[cfg(windows)]
+fn cpu_time() -> Duration {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut std::ffi::c_void;
+        fn GetThreadTimes(thread: *mut std::ffi::c_void, created: *mut [u32; 2], ended: *mut [u32; 2], kernel: *mut [u32; 2], user: *mut [u32; 2]) -> i32;
+    }
+    let (mut created, mut ended, mut kernel, mut user) = ([0; 2], [0; 2], [0; 2], [0; 2]);
+    // SAFETY: a FILETIME is two u32, the low one first.
+    unsafe { GetThreadTimes(GetCurrentThread(), &mut created, &mut ended, &mut kernel, &mut user) };
+    let units = |[low, high]: [u32; 2]| u64::from(high) << 32 | u64::from(low);
+    Duration::from_nanos((units(kernel) + units(user)) * 100)
 }
 
 impl Extractor {
@@ -160,7 +201,7 @@ impl Extractor {
         if text.len() > MAX_SIZE || text.contains(&0) {
             return None;
         }
-        self.parse_in_time(language, text).or_else(|| self.parse_in_time(language, text))
+        self.parse_in_time(language, text)
     }
 
     /// The syntax tree of a file, or `None` as for [`Extractor::parse`].
@@ -170,11 +211,8 @@ impl Extractor {
         }
         let language = LANGUAGES.get(language)?;
         let seen = blank(text, &language.hidden(text));
-        let mut read = || {
-            let end = limit(text);
-            self.read(&language.compiled()?.language, &seen, &|| go_on(end))
-        };
-        read().or_else(read)
+        let limit = Limit::new(text);
+        self.read(&language.compiled()?.language, &seen, &|| limit.go_on())
     }
 
     fn read(&mut self, language: &tree_sitter::Language, text: &[u8], go_on: &dyn Fn() -> ControlFlow<()>) -> Option<Tree> {
@@ -192,8 +230,8 @@ impl Extractor {
         let source = text;
         let seen = blank(text, &hidden);
         let text = &seen[..];
-        let end = limit(text);
-        let go_on = || go_on(end);
+        let limit = Limit::new(text);
+        let go_on = || limit.go_on();
         let tree = self.read(&compiled.language, text, &go_on)?;
 
         self.marks.clear();
@@ -613,6 +651,17 @@ mod tests {
         let text: String = (0..3000).map(|i| format!("#define REG_{i} (1 << 3)\n")).collect();
         let c = LANGUAGES.iter().position(|l| l.name == "c").unwrap();
         assert_eq!(Extractor::default().parse(c, text.as_bytes()).unwrap().decls.len(), 3000);
+    }
+
+    #[test]
+    fn waiting_does_not_count() {
+        let start = cpu_time();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(cpu_time() - start < Duration::from_millis(100));
+        let clock = Instant::now();
+        while cpu_time() - start < Duration::from_millis(200) {
+            assert!(clock.elapsed() < Duration::from_secs(60));
+        }
     }
 
     #[test]
