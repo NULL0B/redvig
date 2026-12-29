@@ -3,19 +3,19 @@
     "linux-x64": [
       {
         "id": "redvig",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-0.12.1-ge90049dbb3fa-linux-x64.tar.gz",
-        "sha256": "7f12fec5aaab483c7bda2e5b26251a60a30efc392476f90d02cb61d63ab24463",
-        "size": 3899500,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-0.13.1-g34d644ab6c90-linux-x64.tar.gz",
+        "sha256": "65a13b40c143dcb869d9aeef74cceb53c4b885b935afd923b99cbb72d4b85347",
+        "size": 4323672,
         "format": "tar.gz",
         "path": "redvig"
       },
       {
         "id": "intellij",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-intellij-0.12.1-ge90049dbb3fa.tar.gz",
-        "sha256": "be1861e0522b7a7f449af997596830c96ec25584d82f5ec2468696af95954be2",
-        "size": 348138,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-intellij-0.13.1-g34d644ab6c90.tar.gz",
+        "sha256": "373ba02e2f0a50bbeec0ffdc5c963b2fc00d480be0d1b04c2aef589d7c153b31",
+        "size": 348340,
         "format": "tar.gz",
         "path": "redvig/lib/redvig.jar"
       }
@@ -23,19 +23,19 @@
     "linux-arm64": [
       {
         "id": "redvig",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-0.12.1-ge90049dbb3fa-linux-arm64.tar.gz",
-        "sha256": "d52478e64b009c509a0e9c7dc538cc875a1a7b859be3e5054a8ca8d356e20ada",
-        "size": 3647114,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-0.13.1-g34d644ab6c90-linux-arm64.tar.gz",
+        "sha256": "2f102cef7c0a5196c5c91df5daa64d925ac0bcf75eebfb9d60e10be712be9974",
+        "size": 4066341,
         "format": "tar.gz",
         "path": "redvig"
       },
       {
         "id": "intellij",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-intellij-0.12.1-ge90049dbb3fa.tar.gz",
-        "sha256": "be1861e0522b7a7f449af997596830c96ec25584d82f5ec2468696af95954be2",
-        "size": 348138,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-intellij-0.13.1-g34d644ab6c90.tar.gz",
+        "sha256": "373ba02e2f0a50bbeec0ffdc5c963b2fc00d480be0d1b04c2aef589d7c153b31",
+        "size": 348340,
         "format": "tar.gz",
         "path": "redvig/lib/redvig.jar"
       }
@@ -43,19 +43,19 @@
     "macos-arm64": [
       {
         "id": "redvig",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-0.12.1-ge90049dbb3fa-macos-arm64.tar.gz",
-        "sha256": "92e278f8c1b35e843872219fb22f3c20e635ed04958fa1fa8946e46a7754fce9",
-        "size": 3683418,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-0.13.1-g34d644ab6c90-macos-arm64.tar.gz",
+        "sha256": "766caff242f8a810f7cb25405322ad6fd73c2490886060186ca7bdc90e5b7a5e",
+        "size": 4086969,
         "format": "tar.gz",
         "path": "redvig"
       },
       {
         "id": "intellij",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-intellij-0.12.1-ge90049dbb3fa.tar.gz",
-        "sha256": "be1861e0522b7a7f449af997596830c96ec25584d82f5ec2468696af95954be2",
-        "size": 348138,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-intellij-0.13.1-g34d644ab6c90.tar.gz",
+        "sha256": "373ba02e2f0a50bbeec0ffdc5c963b2fc00d480be0d1b04c2aef589d7c153b31",
+        "size": 348340,
         "format": "tar.gz",
         "path": "redvig/lib/redvig.jar"
       }
@@ -63,19 +63,19 @@
     "windows-x64": [
       {
         "id": "redvig",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-0.12.1-ge90049dbb3fa-windows-x64.zip",
-        "sha256": "b11f700b227998b7ae889d26203e4da23b86e8e2d3066e6a85940e9801a34a86",
-        "size": 3874209,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-0.13.1-g34d644ab6c90-windows-x64.zip",
+        "sha256": "fbbda660b31f660123b3d052d7bb79fee926de89880b7ac07c54f1ebf1a0de78",
+        "size": 4239752,
         "format": "zip",
         "path": "redvig.exe"
       },
       {
         "id": "intellij",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-intellij-0.12.1-ge90049dbb3fa.zip",
-        "sha256": "471879e1e458c9d7f96983d4bf72721ff5b711db551a3620f508728348ea94d6",
-        "size": 351184,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-intellij-0.13.1-g34d644ab6c90.zip",
+        "sha256": "6d77a7f0e68f2f07604f6c628473c4f072f7ab30a79c8e41260be74430e71fb2",
+        "size": 351414,
         "format": "zip",
         "path": "redvig/lib/redvig.jar"
       }
@@ -83,19 +83,19 @@
     "windows-arm64": [
       {
         "id": "redvig",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-0.12.1-ge90049dbb3fa-windows-arm64.zip",
-        "sha256": "05167be84a42ee298069d1a8019050c40755f22217fd37d3a2999af0f7110c90",
-        "size": 3663535,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-0.13.1-g34d644ab6c90-windows-arm64.zip",
+        "sha256": "60392b3d1fc667065deaa16c21ce76a26e834753152005a7c091061fecb914ac",
+        "size": 4027851,
         "format": "zip",
         "path": "redvig.exe"
       },
       {
         "id": "intellij",
-        "version": "0.12.1-ge90049dbb3fa",
-        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.12.1-ge90049dbb3fa/redvig-intellij-0.12.1-ge90049dbb3fa.zip",
-        "sha256": "471879e1e458c9d7f96983d4bf72721ff5b711db551a3620f508728348ea94d6",
-        "size": 351184,
+        "version": "0.13.1-g34d644ab6c90",
+        "url": "https://github.com/jonnyzzz/redvig/releases/download/v0.13.1-g34d644ab6c90/redvig-intellij-0.13.1-g34d644ab6c90.zip",
+        "sha256": "6d77a7f0e68f2f07604f6c628473c4f072f7ab30a79c8e41260be74430e71fb2",
+        "size": 351414,
         "format": "zip",
         "path": "redvig/lib/redvig.jar"
       }
