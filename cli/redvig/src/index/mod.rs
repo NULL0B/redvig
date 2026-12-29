@@ -18,6 +18,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(target_os = "macos")]
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -29,6 +30,7 @@ pub use build::{Shown, new_id, shard_files, walk, walk_builder};
 use manifest::{Manifest, Stat, order};
 use shard::Shard;
 
+use crate::symbols::languages::FINGERPRINT;
 use crate::symbols::table::Table;
 
 /// More changes than this, in files, directories, or bytes, are written to the
@@ -38,12 +40,28 @@ const MAX_CHANGED_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The extension of the files that hold symbols, and the lock for writing them.
 const SYMBOLS: &str = "symbols";
+/// Symbols of another redvig stay this long: an agent may still run it, and each would build them again in turn.
+const OTHER_SYMBOLS: Duration = Duration::from_secs(3 * 24 * 3600);
 /// An older table of symbols, and which of its files a new shard still has: see `build::leave_base`.
 const BASE: [&str; 2] = ["base", "same"];
 const SYMBOLS_LOCK: &str = "symbols.lock";
 
 /// Files that change which files belong to the tree.
 const IGNORE_FILES: [&[u8]; 3] = [b".gitignore", b".ignore", b".rgignore"];
+
+/// The file with the symbols of a shard, for this version of the extractor: `<id>.<fingerprint>.symbols`.
+fn symbols_file(shard: &Path) -> PathBuf {
+    shard.with_extension(format!("{:016x}.{SYMBOLS}", *FINGERPRINT))
+}
+
+fn own_symbols(file: &Path) -> bool {
+    file.file_stem().and_then(|s| Path::new(s).extension()).is_some_and(|e| *e == *format!("{:016x}", *FINGERPRINT))
+}
+
+fn recent(entry: &fs::DirEntry) -> bool {
+    // A time in the future counts as recent.
+    entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().map_or(true, |age| age < OTHER_SYMBOLS))
+}
 
 /// Maps a file of the index.
 pub fn map(path: &Path) -> io::Result<Mmap> {
@@ -162,7 +180,7 @@ impl Stored {
         let of = manifest.shard_of(file);
         let shard = store.join(shard_name(manifest.shard(of).id));
         let number = file.checked_sub(manifest.shard_files(of).start)?;
-        Some(Stored { at: manifest.stored(file), symbols: shard.with_extension(SYMBOLS), number, shard: Shard::open(&shard).ok()? })
+        Some(Stored { at: manifest.stored(file), symbols: symbols_file(&shard), number, shard: Shard::open(&shard).ok()? })
     }
 
     pub fn content(&self) -> &[u8] {
@@ -383,9 +401,15 @@ fn signature(root: &Path, rules: &[Vec<u8>]) -> u64 {
 /// The journal answers in about 15 ms, whatever the size. To ask for the state of each file is as quick up to this size.
 #[cfg(target_os = "macos")]
 const JOURNAL_FILES: usize = 50_000;
-/// Reading a million events takes about 0.1 s.
+/// Events of the whole system since the mark, until it is renewed. A mark of some minutes ago costs 0.1 to 0.3 s: the
+/// journal then reads old events from the disk.
 #[cfg(target_os = "macos")]
-const JOURNAL_STEP: u64 = 100_000;
+const JOURNAL_STEP: u64 = 2_000;
+/// Up to this size, comparing all files takes less than a slow answer of the journal, so a query waits only `JOURNAL_SHORT`.
+#[cfg(target_os = "macos")]
+const JOURNAL_SHORT_FILES: usize = 150_000;
+#[cfg(target_os = "macos")]
+const JOURNAL_SHORT: Duration = Duration::from_millis(50);
 /// After this many seconds, a query compares all files with the disk again.
 #[cfg(target_os = "macos")]
 const JOURNAL_TRUST: u64 = 600;
@@ -479,12 +503,22 @@ impl Index {
 
     /// The file with the symbols of a shard.
     pub fn symbols_path(&self, shard: usize) -> PathBuf {
-        self.shard_path(shard).with_extension(SYMBOLS)
+        symbols_file(&self.shard_path(shard))
     }
 
     /// An older table and the numbers of the files in it, for a shard without symbols.
     pub fn base_paths(&self, shard: usize) -> [PathBuf; 2] {
         BASE.map(|e| self.shard_path(shard).with_extension(e))
+    }
+
+    /// Deletes the symbols that another redvig wrote some time ago.
+    pub fn drop_old_symbols(&self) {
+        for entry in fs::read_dir(&self.store).into_iter().flatten().flatten() {
+            let file = PathBuf::from(entry.file_name());
+            if file.extension().is_some_and(|e| e == SYMBOLS) && !own_symbols(&file) && !recent(&entry) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
     }
 
     /// Whether a shard still belongs to the index on the disk.
@@ -530,19 +564,20 @@ impl Index {
     /// query looks at all, and from then on `seen` has the moment and what differed. `None`: this is not the way to do it.
     #[cfg(target_os = "macos")]
     fn changes_by_journal(&self, asked: usize) -> Option<Changes> {
-        match std::env::var("REDVIG_JOURNAL").as_deref() {
+        let patience = match std::env::var("REDVIG_JOURNAL").as_deref() {
             Ok("0") => return None,
-            Ok("always") => {}
+            Ok("always") => journal::PATIENCE,
             _ if asked < JOURNAL_FILES => return None,
-            _ => {}
-        }
+            _ if asked < JOURNAL_SHORT_FILES => JOURNAL_SHORT,
+            _ => journal::PATIENCE,
+        };
         let m = &self.manifest;
         // Before anything is looked at: what happens meanwhile is asked for again next time.
         let now = journal::now(&self.root, &self.store)?;
         let path = self.store.join("seen");
         let old = Seen::read(&path).filter(|s| s.index == self.name && s.fits(&now));
         if let Some(mut seen) = old
-            && let Some(events) = journal::since(&self.root, &self.store, &seen.moment)
+            && let Some(events) = journal::since(&self.root, &self.store, &seen.moment, patience)
             && self.add_events(&events, &mut seen)
         {
             let changes = self.changes_in(seen.dirs.par_iter().map(|i| *i as usize), seen.files.par_iter().map(|i| *i as usize), None);

@@ -151,6 +151,7 @@ fn index_tables(index: &Arc<Index>, stop: Stop) -> io::Result<Vec<Arc<Table>>> {
         // Without the lock the work is done twice, and the result is the same.
         let _lock = index.lock_symbols();
         open(absent.into_par_iter().with_max_len(1).map(|s| (s, shard_table(index, s, stop))).collect())?;
+        index.drop_old_symbols();
     }
     Ok((0..index.manifest.shards).filter_map(|s| known.get(&s).cloned()).collect())
 }
