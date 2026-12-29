@@ -245,9 +245,10 @@ Nothing is read into a graph in memory first.
 
 - **2 MB** for a source file. In Linux that leaves out 59 files, generated tables of registers with 27% of
   the bytes.
-- **Time** for one file: 2 s and 3 µs for each byte, tried twice. Real files take at most 0.2 µs for a byte. Only
+- **Time** of the processor for one file: 2 s and 3 µs for each byte. Real files take at most 0.2 µs for a byte. Only
   text that is no program gets there: error recovery can take time that grows with the square of its length.
-  This is the one limit that depends on the machine.
+  This is the one limit that depends on the machine, but not on how busy it is: time on the clock would leave
+  good files out of the index of a busy machine.
 - **Paths of the parser.** At the end of a broken file it collects each way through its stack, in one step that
   cannot be interrupted. `tools/tree_sitter/bounded_paths.patch` limits these to 64.
 
