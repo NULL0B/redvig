@@ -12,7 +12,7 @@ use rayon::prelude::*;
 
 use super::manifest::{self, BINARY, Data, DirRecord, FileRecord, LINK, LIVE, RACY, SHOWN, SPECIAL, ShardRecord, Stat, order};
 use super::shard::{Builder, CHUNK, SHARD, Trigrams};
-use super::{BASE, Index, SYMBOLS, bytes_path, join, kind, open_regular, path_bytes, rules_in, shard_name, signature, stat};
+use super::{BASE, Index, SYMBOLS, bytes_path, join, kind, open_regular, path_bytes, rules_in, own_symbols, recent, shard_name, signature, stat, symbols_file};
 
 /// Larger files are searched on disk.
 const MAX_STORED: u64 = 64 * 1024 * 1024;
@@ -301,7 +301,7 @@ fn share(root: &Path, store: &Path, like: &Index, s: usize, files: &[Found]) -> 
     let to = store.join(shard_name(id));
     fs::hard_link(like.shard_path(s), &to).ok()?;
     // Symbols that are not there yet are built when a query needs them.
-    if fs::hard_link(like.symbols_path(s), to.with_extension(SYMBOLS)).is_err() {
+    if fs::hard_link(like.symbols_path(s), symbols_file(&to)).is_err() {
         for (path, extension) in like.base_paths(s).iter().zip(BASE) {
             let _ = fs::hard_link(path, to.with_extension(extension));
         }
@@ -442,7 +442,13 @@ fn sweep(store: &Path, name: &str, shards: &[ShardRecord]) {
     for entry in fs::read_dir(store).into_iter().flatten().flatten() {
         let file = PathBuf::from(entry.file_name());
         let ours = file.extension().is_some_and(|e| e == "shard" || e == "manifest" || e == SYMBOLS || BASE.iter().any(|b| e == *b));
-        if ours && !keep.contains(&file.with_extension("shard")) && file.as_os_str() != name {
+        // Symbols have one more part in their names, but for those of 0.13 and before. A file still being written has two.
+        let shard = match file.file_stem() {
+            Some(stem) if file.extension().is_some_and(|e| e == SYMBOLS) => Path::new(stem).with_extension("shard"),
+            _ => file.with_extension("shard"),
+        };
+        let other = file.extension().is_some_and(|e| e == SYMBOLS) && !own_symbols(&file) && !recent(&entry);
+        if ours && (other || !keep.contains(&shard)) && file.as_os_str() != name {
             let _ = fs::remove_file(entry.path());
         }
     }
