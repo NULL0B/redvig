@@ -63,7 +63,7 @@ It installs into `~/.redvig` without administrator rights, and adds a link or a 
 
 - The first command builds an index in `~/.redvig/index`. In our tests, the first `refs` or `def` took 4 s in Keycloak, 16 s in Kubernetes, and 65 s in Linux. Later answers are fast, and follow your edits.
 - `redvig index clear` deletes the index.
-- redvig sends usage statistics at most once a week, and none of your code. `REDVIG_ANALYTICS=0` turns that off: https://redvig.dev/privacy/
+- Usage statistics are off until the user says yes (0.14+). Never decide for them: run `redvig telemetry on` only after a yes. https://redvig.dev/privacy/
 
 ## Limits
 

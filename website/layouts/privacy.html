@@ -1,10 +1,10 @@
 {{ define "main" }}
     <section class="pricing-hero wrap" aria-labelledby="privacy-title">
       <h1 id="privacy-title">Privacy</h1>
-      <p>redvig works on your machine and sends us none of your code. At most once a week, it sends usage statistics. You can turn them off with one environment variable.</p>
+      <p>redvig searches on your machine and sends us none of your code. From 0.14, usage statistics are off until you say yes. You can <a href="#off">turn them off</a> at any time.</p>
     </section>
     <article class="policy wrap">
-      <p>December 25, 2026</p>
+      <p>December 29, 2026</p>
 
       <h2 id="responsible">Who is responsible</h2>
       <p>Eugene Petrenko, <a href="mailto:poc@redvig.dev">poc@redvig.dev</a>. The postal address is in the <a href="https://jonnyzzz.com/impressum/">Impressum</a>.</p>
@@ -18,13 +18,21 @@
       </ul>
 
       <h2 id="usage">Usage statistics</h2>
-      <p>We want to know how many installations are in use, and which commands help. So redvig sends one event, <code>redvig_active</code>, at most once in 7 days, however often it runs. It is on by default. This is a full example:</p>
+      <p>We count active installations and see how often commands run and fail. From 0.14 we do this only with your consent (Art. 6(1)(a) GDPR). You can use redvig either way.</p>
+      <p>In a terminal, redvig asks at installation or on your first search. The install script runs <code>redvig install redvig</code>. Without a terminal, in CI, in containers, under an agent and in <code>redvig mcp</code>, redvig skips the question.</p>
+<pre><code>May redvig send usage statistics, at most once a week? A random ID, the version, the platform, and how often each
+command ran. Never your code, paths, or searches. To stop later: redvig telemetry off
+Details: https://redvig.dev/privacy/
+Send them? [y/N]</code></pre>
+      <p>Yes creates <code>~/.redvig/telemetry-allowed</code>. No or just Enter creates <code>~/.redvig/no-telemetry</code>. Either answer stops the prompts. If you give no answer in 60 seconds, redvig can ask again on another day. It asks at most three times in all, and counts that in <code>~/.redvig/telemetry-asked</code>.</p>
+      <p>Until you say yes, redvig keeps no usage statistics and sends none. Your answer stays on your machine. You can withdraw consent at any time with <code>redvig telemetry off</code>.</p>
+      <p>With your consent, redvig sends one event, <code>redvig_active</code>, at most once in 7 days. This is a full example:</p>
 <pre><code>{
   "api_key": "phc_IPtbjwwy9YIGg0YNHNxYBePijvTvHEcKAjohah6obYW",
   "event": "redvig_active",
   "distinct_id": "7f3c1b52-9d0e-4c7a-8a46-2f1d5b0c9e83",
   "properties": {
-    "version": "0.8.1-g0123456789ab",
+    "version": "0.14.1-g0123456789ab",
     "platform": "macos-arm64",
     "days": 5,
     "cli_rg": 14,
@@ -43,11 +51,18 @@
         <li><code>api_key</code> names our project at PostHog. <code>$process_person_profile</code> and <code>$geoip_disable</code> ask PostHog to make no profile of a person, and to look up no place.</li>
       </ul>
       <p>The event has no code, paths, searches, arguments, results, or error texts, and no names of your repository, agent, IDE, computer, or user.</p>
-      <p><a href="https://posthog.com/privacy">PostHog</a> stores the event for us in the USA, with the time at which it arrives, and deletes it after the <a href="https://posthog.com/docs/data/events-retention">retention period</a> of our plan. Its server sees your IP address, as with every request on the internet. Our project is set to discard it.</p>
-      <p>The event does not say who you are, so we cannot look yours up by your name or email address.</p>
+      <p>The random ID links events from one installation. The event has no name or email address.</p>
+      <p>From 0.14, redvig sends the event to <code>https://hog.jonnyzzz.com/i/v0/e/</code>. PostHog runs this proxy for us under our domain name. Cloudflare carries the request. The proxy forwards the event to the same PostHog project in the USA.</p>
+      <p>Cloudflare and PostHog can see your IP address. Our project discards it before storing the event. Autocapture and session replay are off.</p>
+      <p>PostHog processes the event for us under its <a href="https://posthog.com/dpa">data processing agreement</a>. For transfers to the USA it includes the <a href="https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/eng">EU standard contractual clauses</a> (Art. 46 GDPR).</p>
+      <p>PostHog adds the time the event arrived. Our plan and project settings determine <a href="https://posthog.com/docs/data/events-retention">how long PostHog keeps it</a>. PostHog deletes expired events in batches.</p>
 
       <h2 id="off">How to turn them off</h2>
-      <p>Any one of these is enough:</p>
+      <p>Run <code>redvig telemetry off</code> to withdraw consent. This stops further events and deletes <code>~/.redvig/telemetry</code> on your machine, including the ID and counts in <code>~/.redvig/telemetry/state.json</code>. Withdrawal does not change whether our earlier use of the data was lawful.</p>
+      <p><code>redvig telemetry</code> shows the setting. Run <code>redvig telemetry on</code> to give consent. An agent may ask you the question above. It may turn statistics on only after you say yes.</p>
+      <p>From 0.14, <code>redvig mcp</code> prints a notice at startup only if statistics are on. On the command line the question replaces the notice.</p>
+      <p><strong>Before 0.14</strong>, statistics are on by default. These versions send directly to <code>https://us.i.posthog.com/i/v0/e/</code> in the USA. When you upgrade to 0.14, redvig deletes the old ID and counts. It waits for your consent before sending statistics.</p>
+      <p>Each of these turns statistics off, even on older versions or after a yes:</p>
       <ul>
         <li>Set the environment variable <code>REDVIG_ANALYTICS=0</code>.</li>
         <li>Set <code>DO_NOT_TRACK=1</code>, which other tools know too.</li>
@@ -59,11 +74,10 @@
   "args": ["mcp"],
   "env": { "REDVIG_ANALYTICS": "0" }
 }</code></pre>
-      <p>redvig then sends no event and makes no ID. While the statistics are on, <code>redvig mcp</code> says so at each start, and the first command on the command line says so once, on the standard error. redvig also turns them off when it detects CI or a container.</p>
-      <p>The ID and the numbers for the next event are in <code>~/.redvig/telemetry/state.json</code>. Delete the directory <code>~/.redvig/telemetry</code> to remove them.</p>
+      <p>No environment variable can give consent. redvig also turns statistics off when it detects CI or a container. On versions before 0.14, you can delete <code>~/.redvig/telemetry</code> after turning statistics off to remove the local ID and counts.</p>
 
       <h2 id="updates">Installing and updates</h2>
-      <p>redvig is installed from redvig.dev and GitHub. While <code>redvig mcp</code> runs, it looks for a new version on redvig.dev soon after the start and then every few hours, and installs it from GitHub. Both see your IP address, and GitHub sees which version and platform you download. The ID of the usage statistics is never in these requests.</p>
+      <p>We use redvig.dev for the install scripts and update checks, and GitHub for downloads. Cloudflare and GitHub see your IP address. GitHub also sees which version and platform you download. While <code>redvig mcp</code> runs, it checks for updates soon after startup and then every few hours. These requests never include the statistics ID.</p>
       <p>To turn updates off, create the file <code>~/.redvig/no-update</code>, or set <code>REDVIG_NO_UPDATE=1</code>. This does not turn off the usage statistics, and the other way round.</p>
 
       <h2 id="ide">JetBrains IDEs</h2>
@@ -72,9 +86,13 @@
 
       <h2 id="website">This website</h2>
       <p>Our pages have no analytics, set no cookies, and load nothing from other sites. GitHub Pages hosts them, and Cloudflare delivers them. Both can see your IP address and what your browser says about itself. Cloudflare can ask your browser to report failed connections to it.</p>
+      <p>We rely on our legitimate interest in delivering the site, downloads and updates (Art. 6(1)(f) GDPR).</p>
 
       <h2 id="contact">Contact and support</h2>
-      <p>We use your emails to answer you. GitHub issues are public, so check the code, paths, and screenshots that you paste. Stripe takes the payment for a coffee, and GitHub takes sponsorships, under their own privacy policies. Stripe shows us your email address and billing details, and not your full card number.</p>
+      <p>We use your email address and message to answer questions and help you use redvig. This is our legitimate interest (Art. 6(1)(f) GDPR). GitHub issues are public, so check the code, paths and screenshots you post there.</p>
+      <p>We use your details when needed to prepare a contract at your request, provide agreed support or take payment under that contract (Art. 6(1)(b) GDPR).</p>
+      <p>We use payment details to handle voluntary support (our legitimate interest under Art. 6(1)(f) GDPR). Stripe takes payments for coffee. It shows us your email address and billing details. We never see your full card number. GitHub handles sponsorships. Their own privacy policies apply.</p>
+      <p><strong>Right to object.</strong> When we rely on a legitimate interest, you can object at any time for reasons specific to your situation.</p>
 
       <h2 id="changes">Changes</h2>
       <p>If redvig is to send anything more, we change this page first, and its date. See <a href="https://github.com/jonnyzzz/redvig/commits/main/website/layouts/privacy.html">the earlier versions</a> and <a href="https://github.com/jonnyzzz/redvig/blob/main/cli/redvig/src/telemetry.rs">the code that sends the event</a>.</p>

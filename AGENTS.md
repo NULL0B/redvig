@@ -85,8 +85,9 @@
   add one in `cli/redvig/src/tools/`, and both have it. [specs/cli/search.md](specs/cli/search.md) is the
   contract: a command only reads, an unsupported option is an error, and the index never changes an answer.
 - The core is Rust, in `cli/redvig`; [specs/cli/README.md](specs/cli/README.md) is its command surface.
-- redvig sends one event, `redvig_active`, at most once a week for an installation: few events, by design. How often each command
-  ran is a number in it. Never add a heartbeat, or an event for a command, session, or tool call. A new event or field needs a change of
+- From 0.14, usage statistics are off until a person says yes. Nothing about usage is stored or sent before that.
+- With consent, redvig sends one event, `redvig_active`, at most once a week per installation. It counts calls and failures.
+  Never add a heartbeat, or an event for a command, session, or tool call. A new event or field needs a change of
   [specs/cli/telemetry.md](specs/cli/telemetry.md) and of the privacy policy first. Never send a real event from a test or
   by hand, and set `REDVIG_ANALYTICS=0` where a script runs a release.
 - A new crate needs its `licenses/<id>.cdx.json` in the same change: `python3 tools/licenses/crate_cdx.py CARGO`

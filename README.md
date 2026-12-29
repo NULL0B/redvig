@@ -6,7 +6,11 @@ Fast code search for AI agents in large repositories: text, declarations, and us
 
 ## Privacy
 
-redvig works on your machine and sends us none of your code. Your agent gets the results, and usually sends them to its model provider. At most once a week, redvig sends usage statistics: a random ID, the version, the platform, the number of days with use, and how often each redvig command ran and failed. To turn that off, set the environment variable `REDVIG_ANALYTICS=0` or `DO_NOT_TRACK=1`, or create the file `~/.redvig/no-telemetry`. Updates have their own switch: `~/.redvig/no-update` or `REDVIG_NO_UPDATE=1`. See the [privacy policy](https://redvig.dev/privacy/) and [specs/cli/telemetry.md](specs/cli/telemetry.md).
+redvig works on your machine and sends us none of your code. Your agent gets the results, and usually sends them to its model provider.
+
+From 0.14, usage statistics are off until you say yes. redvig asks in a terminal at install or on your first search. If you agree, it sends at most one event a week with a random ID, the version, the platform, the number of days with use, and how often each redvig command ran and failed.
+
+Run `redvig telemetry` to check, `redvig telemetry on` to agree, or `redvig telemetry off` to withdraw consent and delete the local ID and counts. Before 0.14, statistics are on by default. To turn them off on any version, set the environment variable `REDVIG_ANALYTICS=0` or `DO_NOT_TRACK=1`, or create the file `~/.redvig/no-telemetry`. Updates have their own switch: `~/.redvig/no-update` or `REDVIG_NO_UPDATE=1`. See the [privacy policy](https://redvig.dev/privacy/) and [specs/cli/telemetry.md](specs/cli/telemetry.md).
 
 ## Build
 

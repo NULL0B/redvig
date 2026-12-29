@@ -8,7 +8,8 @@ use std::time::Duration;
 
 const QUESTION: &str = "
 May redvig send usage statistics, at most once a week? A random ID, the version, the platform, and how often each
-command ran. Never your code, paths, or searches. Details: https://redvig.dev/privacy/
+command ran. Never your code, paths, or searches. To stop later: redvig telemetry off
+Details: https://redvig.dev/privacy/
 Send them? [y/N] ";
 /// A yes. The no is `no-telemetry`, which was there before.
 const ALLOWED: &str = "telemetry-allowed";

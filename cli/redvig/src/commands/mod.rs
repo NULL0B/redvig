@@ -62,6 +62,14 @@ Exit codes:
   2                         usage error
 ";
 
+const TELEMETRY_HELP: &str = "\
+Usage: redvig telemetry [on|off]
+  Without an argument, says whether redvig sends usage statistics.
+  on   send them, at most once a week. Only after the person who uses this computer said yes
+  off  send nothing, and delete the random ID and the numbers in ~/.redvig/telemetry
+What is sent: https://redvig.dev/privacy/
+";
+
 /// Route one invocation to its command. `args` is everything after the binary
 /// name. Writes to `stdout`/`stderr`; returns the exit code.
 pub fn run(
@@ -79,6 +87,14 @@ pub fn run(
             None => ask(false),
         }
         return code;
+    }
+    // A person who is asked for consent may look here first.
+    if let [command, flag] = args
+        && command == "telemetry"
+        && (flag == "--help" || flag == "-h")
+    {
+        let _ = write!(stdout, "{TELEMETRY_HELP}");
+        return 0;
     }
     // Global and always honored: --version/-V and --help/-h win, but only
     // as the sole argument — an extra argument (a command or a word) is a

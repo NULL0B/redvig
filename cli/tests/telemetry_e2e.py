@@ -320,7 +320,12 @@ def test_the_question():
     for answer, yes in [(b"y\n", True), (b"YES\n", True), (b"\n", False), (b"n\n", False), (b"what?\n", False)]:
         home = Home(allowed=False)
         text = in_terminal(home, answer, "ls", ".")
-        assert "server.crt" in text.split("May redvig")[0] and "Never your code, paths, or searches" in text, text
+        listing, question = text.split("May redvig")
+        question = "May redvig" + question.split("[y/N]")[0] + "[y/N]"
+        assert "server.crt" in listing, text
+        for document in [page, spec]:
+            with open(document, encoding="utf-8") as f:
+                assert question in f.read(), f"{document} shows another question than {question}"
         assert home.files() == ["telemetry-allowed" if yes else "no-telemetry"], (answer, home.files())
         assert "May redvig" not in in_terminal(home, b"", "ls", ".", day=DAY + 1)
         assert bool(home.state()) == yes
@@ -357,6 +362,7 @@ def test_the_command_that_changes_the_answer():
     mcp.close()
     assert home.files() == ["no-telemetry"], home.files()
     assert home.run("telemetry", "maybe").returncode == 2
+    assert home.run("telemetry", "--help").stdout.startswith("Usage: redvig telemetry") and home.files() == ["no-telemetry"]
     assert home.run("telemetry", binary=shipped).stdout.startswith("off: this build")
     sent(0)
 
