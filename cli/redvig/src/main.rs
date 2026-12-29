@@ -15,6 +15,7 @@ mod script;
 mod sshsig;
 mod symbols;
 mod telemetry;
+mod consent;
 mod tools;
 mod updater;
 mod version;

@@ -214,7 +214,7 @@ class Release(unittest.TestCase):
             ("mode", 0o644, {}, "redvig has the mode 644"),
             ("empty", 0o755, {"THIRD-PARTY-NOTICES.txt": b""}, "THIRD-PARTY-NOTICES.txt is empty"),
             ("component", 0o755, {"THIRD-PARTY-NOTICES.txt": files["THIRD-PARTY-NOTICES.txt"].replace(b"\nmusl ", b"\n")},
-             "no entry for musl 1.2.3"),
+             "no entry for musl 1.2.5"),
             # The text of the license is still there, below another component.
             ("section", 0o755, {"THIRD-PARTY-NOTICES.txt": without_body(files["THIRD-PARTY-NOTICES.txt"], b"grep-matcher ")},
              "THIRD-PARTY-NOTICES.txt is not the one that this source makes"),

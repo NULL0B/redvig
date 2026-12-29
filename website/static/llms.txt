@@ -13,7 +13,7 @@ It helps with "who calls X", "what implements X", and "where is X declared" in J
 - [Benchmarks](https://redvig.dev/benchmarks/): coding agents with and without redvig, also where it made no difference
 - [Search](https://redvig.dev/search/): how it works, and its measurements
 - [Languages](https://redvig.dev/languages/): what is known in each language
-- [Privacy](https://redvig.dev/privacy/): the usage statistics, and how to turn them off
+- [Privacy](https://redvig.dev/privacy/): from 0.14, usage statistics are off until you say yes. Use `redvig telemetry off` to stop.
 
 ## For people
 

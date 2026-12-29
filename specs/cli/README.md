@@ -33,6 +33,11 @@ are what each command owes.
 | `redvig update-run <file>` | internal | nothing on stdout | 0 installed, 3 superseded, 1 failed, 2 skipped | Started by `redvig mcp` as the update supervisor ([../distribution/updates.md](../distribution/updates.md) step 5). Not in the help text |
 | `redvig verify-script <file>` | a script path | the script ID on stdout | 0 valid, 1 invalid, 2 usage | Release tooling. Reads `<file>.sig` and runs the updater's own checks offline: the signature against the built-in keys, the filename, the header, and the script ID ([../distribution/signing.md](../distribution/signing.md)). Never runs the script and never touches the network. |
 
+## `redvig telemetry`
+
+From 0.14, [usage statistics](telemetry.md) are off until a person says yes. Run `redvig telemetry` to see
+the setting. `redvig telemetry on` gives consent. `redvig telemetry off` withdraws it and deletes the local ID and counts.
+
 ## `redvig mcp`
 
 The server uses newline-delimited JSON-RPC 2.0 over stdio. Stdout carries only MCP frames.
@@ -52,7 +57,8 @@ The server uses newline-delimited JSON-RPC 2.0 over stdio. Stdout carries only M
   `ide download` stops and deletes what it has.
 - `ping` → `{}`.
 
-A release also sends one small usage event, at most once a week, and never waits for it: [telemetry.md](telemetry.md).
+`redvig mcp` never asks for consent. When statistics are on, it gives notice at startup. MCP and the CLI
+share a limit of [one event a week](telemetry.md) per installation.
 
 Accept `notifications/initialized` silently. No notification receives a response. An
 unknown method on a request with an ID gets `-32601`. The process exits `0` on clean stdin EOF.
@@ -62,7 +68,8 @@ Agent registration is a later PR. See
 
 ## `redvig install redvig` — output
 
-After a successful install it prints, on stderr and nothing else: the launcher path
+In a terminal, the installer can [ask about usage statistics](telemetry.md#consent).
+After a successful install it prints on stderr: the launcher path
 (`~/.redvig/bin/redvig`, or `%USERPROFILE%\.redvig\bin\redvig.cmd` on Windows) and the MCP command
 line — `<launcher> mcp` (Windows:
 `C:\Windows\System32\cmd.exe /d /e:on /v:off /s /c ""%USERPROFILE%\.redvig\bin\redvig.cmd" mcp"`, with the absolute path of the system `cmd.exe`). That is the only "next steps" text.
@@ -80,7 +87,7 @@ with no argument at all is a missing-argument usage error: the usage text on std
 
 ## `redvig --help` and unknown commands
 
-Usage text is short: the command list, one line per command, the usage event with its off switches, and the exit-code rules. An unknown
+Usage text is short: the command list, one line per command, how to check and change consent, and the exit-code rules. An unknown
 command prints that usage text on stderr and exits `2`. There is no crash path for a bad command, a
 usage error, or an unknown argument.
 

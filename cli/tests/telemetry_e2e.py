@@ -8,7 +8,9 @@ import http.server
 import json
 import os
 import platform
+import pty
 import re
+import select
 import socket
 import ssl
 import subprocess
@@ -68,9 +70,14 @@ def wait(what, condition, seconds=10):
 
 
 class Home:
-    def __init__(self):
+    def __init__(self, allowed=True):
         self.path = os.path.join(tempfile.mkdtemp(dir=work), "home one")  # a home with a space
         os.makedirs(self.file(""))
+        if allowed:
+            open(self.file("telemetry-allowed"), "w").close()
+
+    def files(self):
+        return sorted(os.listdir(self.file("")))
 
     def file(self, name):
         return os.path.join(self.path, ".redvig", name)
@@ -86,10 +93,38 @@ class Home:
         return {"HOME": self.path, "PATH": "/usr/bin:/bin", "REDVIG_TEST_TELEMETRY_URL": URL,
                 "REDVIG_TEST_TELEMETRY_CA": f"{work}/ca.crt", "REDVIG_TEST_TELEMETRY_DAY": str(day), **extra}
 
-
     def run(self, *args, day=DAY, binary=core, **extra):
         return subprocess.run([binary, *args], env=self.env(day, **extra), cwd=work, capture_output=True, text=True,
                               stdin=subprocess.DEVNULL, timeout=10)
+
+
+def in_terminal(home, answer, *args, day=DAY, piped=False, **extra):
+    """Runs redvig in a terminal of its own, as a person does. Types the answer after the question; the output."""
+    child, terminal = pty.fork()
+    if child == 0:
+        os.chdir(work)
+        if piped:  # as the install script: only the messages go to the terminal
+            os.dup2(os.open("/dev/null", os.O_RDONLY), 0)
+        os.execve(core, [core, *args], home.env(day, **extra))
+    output, typed, end = b"", False, time.time() + 10
+    while time.time() < end:
+        if select.select([terminal], [], [], 0.05)[0]:
+            try:
+                more = os.read(terminal, 4096)
+            except OSError:  # Linux, when the other side is closed
+                more = b""
+            if not more:
+                break
+            output += more
+        if b"[y/N]" in output and not typed:
+            typed = True
+            os.write(terminal, answer)
+    else:
+        os.kill(child, 9)
+    code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+    os.close(terminal)
+    assert code == 0, (code, output)
+    return output.decode().replace("\r\n", "\n")
 
 
 class Mcp:
@@ -262,6 +297,76 @@ def test_off():
     sent(1)
 
 
+def test_without_a_yes_nothing_is_stored_or_sent():
+    home = Home(allowed=False)
+    # What a version that did not ask has left.
+    os.makedirs(home.file("telemetry"))
+    with open(home.file("telemetry/state.json"), "w") as f:
+        json.dump({"id": "7f3c1b52-9d0e-4c7a-8a46-2f1d5b0c9e83", "seen": DAY - 1, "days": 6, "sent": None, "tried": None, "calls": {}}, f)
+    for day in [DAY, DAY + 1, DAY + 8]:
+        mcp = Mcp(home, day)
+        mcp.ping()
+        mcp.call("ls", ".")
+        time.sleep(0.2)
+        mcp.close(notice=False)
+        done = home.run("ls", ".", day=day)
+        assert (done.returncode, done.stderr) == (0, ""), done
+        assert home.files() == [], home.files()
+    sent(0)
+
+
+def test_the_question():
+    # Whatever is not a yes is a no, and nobody asks again.
+    for answer, yes in [(b"y\n", True), (b"YES\n", True), (b"\n", False), (b"n\n", False), (b"what?\n", False)]:
+        home = Home(allowed=False)
+        text = in_terminal(home, answer, "ls", ".")
+        listing, question = text.split("May redvig")
+        question = "May redvig" + question.split("[y/N]")[0] + "[y/N]"
+        assert "server.crt" in listing, text
+        for document in [page, spec]:
+            with open(document, encoding="utf-8") as f:
+                assert question in f.read(), f"{document} shows another question than {question}"
+        assert home.files() == ["telemetry-allowed" if yes else "no-telemetry"], (answer, home.files())
+        assert "May redvig" not in in_terminal(home, b"", "ls", ".", day=DAY + 1)
+        assert bool(home.state()) == yes
+    # No answer: Ctrl-D. Three times, on three days.
+    home = Home(allowed=False)
+    asked = [day for day in [DAY, DAY, DAY + 1, DAY + 2, DAY + 3] if "May redvig" in in_terminal(home, b"\x04", "ls", ".", day=day)]
+    assert asked == [DAY, DAY + 1, DAY + 2] and home.files() == ["telemetry-asked"], (asked, home.files())
+    # The install script gives redvig no standard input, and still a person can answer. An update asks nobody.
+    install = {"REDVIG_MODULES": "redvig", "REDVIG_MODULE_REDVIG": core, "REDVIG_INSTALL_SCRIPT_ID": "test", "SHELL": "/bin/sh"}
+    for update, answer in [({"REDVIG_UPDATE": "1"}, False), ({}, True)]:
+        home = Home(allowed=False)
+        text = in_terminal(home, b"y\n", "install", "redvig", piped=True, **install, **update)
+        assert ("May redvig" in text) == answer == os.path.exists(home.file("telemetry-allowed")), (update, text)
+    # Not in a pipe, not for an agent, and not when a switch has already answered.
+    home = Home(allowed=False)
+    assert "May redvig" not in in_terminal(home, b"y\n", "ls", ".", piped=True)
+    for switch in [{"CLAUDECODE": "1"}, {"REDVIG_ANALYTICS": "0"}, {"DO_NOT_TRACK": "1"}, {"CI": "true"}]:
+        assert "May redvig" not in in_terminal(home, b"y\n", "ls", ".", **switch), switch
+    assert home.files() == []
+    sent(0)
+
+
+def test_the_command_that_changes_the_answer():
+    home = Home(allowed=False)
+    assert home.run("telemetry").stdout.startswith("off: redvig sends no usage statistics")
+    assert home.run("telemetry", "on").stdout.startswith("on: ") and home.files() == ["telemetry-allowed"]
+    assert home.run("telemetry", DO_NOT_TRACK="1").stdout.startswith("off: here")
+    mcp = Mcp(home, DAY)
+    mcp.ping()
+    wait("the state", home.state)
+    # Off while a server runs: it deletes the ID, and the server writes no other.
+    assert home.run("telemetry", "off").stdout.startswith("off: ") and home.files() == ["no-telemetry"]
+    mcp.call("ls", ".")
+    mcp.close()
+    assert home.files() == ["no-telemetry"], home.files()
+    assert home.run("telemetry", "maybe").returncode == 2
+    assert home.run("telemetry", "--help").stdout.startswith("Usage: redvig telemetry") and home.files() == ["no-telemetry"]
+    assert home.run("telemetry", binary=shipped).stdout.startswith("off: this build")
+    sent(0)
+
+
 def test_other_commands_record_nothing():
     home = Home()
     for args in [["--version"], ["--help"], ["mcp", "extra"], ["install"], ["unknown"]]:
@@ -274,8 +379,7 @@ def test_other_commands_record_nothing():
 def test_the_command_line():
     home = Home()
     first = home.run("ls", ".")
-    # The notice comes once, and never on the standard output.
-    assert first.stderr.endswith(NOTICE) and first.stderr.count("\n") == 2, first
+    assert first.stderr == "", first
     plain = home.run("ls", ".", REDVIG_ANALYTICS="0")
     again = home.run("ls", ".")
     assert (first.stdout, first.returncode, again.stderr) == (plain.stdout, 0, "") and again.stdout == plain.stdout

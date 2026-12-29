@@ -25,6 +25,7 @@ Usage:
   redvig --help             print this usage (also: redvig help)
   redvig mcp                run the MCP server over stdio
   redvig install redvig     install the launcher and link it onto PATH
+  redvig telemetry [on|off] say or change whether redvig sends usage statistics
   redvig verify-script FILE check a release install script and its FILE.sig
 
 Search and view (redvig COMMAND --help lists the options; rg and those from outline to code are MCP tools too):
@@ -51,14 +52,22 @@ JetBrains IDEs, also as an MCP tool:
   redvig ide open DIR       open a project in a running IDE
   redvig ide windows        list the IDE windows; also: ide screenshot, ide input
 
-Privacy: a release of redvig sends usage statistics at most once a week: a random ID, and how often each command ran.
-  Off: REDVIG_ANALYTICS=0, DO_NOT_TRACK=1, or the file ~/.redvig/no-telemetry
+Privacy: only after a person said yes, redvig sends usage statistics at most once a week: a random ID, and how often each
+  command ran. Off: redvig telemetry off, REDVIG_ANALYTICS=0, or DO_NOT_TRACK=1
   https://redvig.dev/privacy/
 
 Exit codes:
   0                         success
   1                         runtime failure
   2                         usage error
+";
+
+const TELEMETRY_HELP: &str = "\
+Usage: redvig telemetry [on|off]
+  Without an argument, says whether redvig sends usage statistics.
+  on   send them, at most once a week. Only after the person who uses this computer said yes
+  off  send nothing, and delete the random ID and the numbers in ~/.redvig/telemetry
+What is sent: https://redvig.dev/privacy/
 ";
 
 /// Route one invocation to its command. `args` is everything after the binary
@@ -72,10 +81,20 @@ pub fn run(
     // The search commands have their own options: `grep -h` is not help.
     if let Some(tool) = args.first().and_then(|a| tools::tool(a)) {
         let code = run_tool(tool, &args[1..], stdin, stdout, stderr);
-        if let Some(usage) = usage() {
-            usage.command(tool.name, tools::failed(tool.name, code), stderr);
+        match usage() {
+            Some(usage) => usage.command(tool.name, tools::failed(tool.name, code)),
+            // After the answer, so that it waits for nobody.
+            None => ask(false),
         }
         return code;
+    }
+    // A person who is asked for consent may look here first.
+    if let [command, flag] = args
+        && command == "telemetry"
+        && (flag == "--help" || flag == "-h")
+    {
+        let _ = write!(stdout, "{TELEMETRY_HELP}");
+        return 0;
     }
     // Global and always honored: --version/-V and --help/-h win, but only
     // as the sole argument — an extra argument (a command or a word) is a
@@ -144,8 +163,9 @@ pub fn run(
                 let code = handle_install(stderr);
                 // An update runs in the background, after `redvig mcp` said it.
                 let updates = std::env::var("REDVIG_UPDATE").is_ok_and(|v| v == "1");
-                if code == 0 && !updates && usage().is_some() {
-                    let _ = writeln!(stderr, "{NOTICE}");
+                if code == 0 && !updates {
+                    let _ = stderr.flush();
+                    ask(true);
                 }
                 code
             } else {
@@ -167,6 +187,30 @@ pub fn run(
                 }
                 _ => 1,
             }
+        }
+        "telemetry" => {
+            let home = match home::user_home_dir() {
+                Ok(user) => user.join(home::HOME_DIR),
+                Err(e) => {
+                    let _ = writeln!(stderr, "redvig: telemetry: {e}");
+                    return 1;
+                }
+            };
+            let choice = match rest {
+                [] => None,
+                [one] if one == "on" || one == "off" => Some(one == "on"),
+                _ => {
+                    let _ = writeln!(stderr, "error: 'telemetry' takes on, off, or nothing");
+                    let _ = write!(stderr, "{USAGE}");
+                    return 2;
+                }
+            };
+            if let Some(Err(e)) = choice.map(|yes| crate::consent::set(&home, yes)) {
+                let _ = writeln!(stderr, "redvig: telemetry: cannot store the answer: {e}");
+                return 1;
+            }
+            let _ = writeln!(stdout, "{}", Usage::status(home));
+            0
         }
         "verify-script" => {
             let (Some(file), 1) = (rest.first(), rest.len()) else {
@@ -193,6 +237,13 @@ pub fn run(
             let _ = stderr.flush();
             2
         }
+    }
+}
+
+/// Asks a person whether redvig may send usage statistics, once.
+fn ask(installing: bool) {
+    if let Ok(user) = home::user_home_dir() {
+        Usage::ask(user.join(home::HOME_DIR), installing);
     }
 }
 

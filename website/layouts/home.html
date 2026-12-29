@@ -72,7 +72,7 @@
           <p>Your agent installs redvig where it runs, and starts to search. In a cloud workspace, nothing is installed on your computer. It needs no IDE and no MCP setup.</p>
           <p>The agent needs a shell, network access, your permission to run the installer, and your code. It runs on macOS with Apple silicon, and on Linux and Windows with x64 or arm64.</p>
           <p>For agents that read this page: <a href="{{ "agents.md" | relURL }}">agents.md</a> has the commands and the limits.</p>
-          <p>At most once a week, redvig sends usage statistics: a random ID, and how often each of its commands ran. Nothing about your code. <code>REDVIG_ANALYTICS=0</code> turns it off. <a href="{{ "privacy/" | relURL }}#usage">What it sends, and how to turn it off</a>.</p>
+          <p>From 0.14, usage statistics are off until you say yes. If you agree, redvig sends them at most once a week. They contain no code. Run <code>redvig telemetry off</code> to stop. <a href="{{ "privacy/" | relURL }}#usage">What it sends, and how to turn it off</a>.</p>
         </div>
         <div>
           <div>
@@ -156,7 +156,7 @@
         <div>
           <h2 id="pilot-title">For companies: try it on your code first.</h2>
           <p>A pilot is a paid proof of concept on your own codebase. You see what redvig changes on your tasks, also where it does not help. If you then use it every day, a support contract can follow.</p>
-          <p><strong>Your code.</strong> The index stays on the machine where redvig runs. What a command finds goes to your agent, and so to the model provider that you chose. Usage statistics contain no code, and you can turn them off.</p>
+          <p><strong>Your code.</strong> The index stays on the machine where redvig runs. What a command finds goes to your agent, and so to the model provider that you chose. From 0.14, redvig sends usage statistics only with your consent. They contain no code.</p>
           <p><strong>In development:</strong> one shared index for all your agents and people, so that nobody waits for a new one. <a href="{{ "pricing/" | relURL }}#shared-index">What it would save</a></p>
         </div>
         <div>

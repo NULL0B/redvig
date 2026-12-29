@@ -131,15 +131,26 @@ done
 # The privacy policy: the event with its fields, and the ways to turn it off. //cli:telemetry_end_to_end
 # compares its example with the real event.
 for text in redvig_active api_key distinct_id version platform days mcp_rg mcp_rg_failed cli_rg cli_rg_failed '$process_person_profile' '$geoip_disable' \
+    'redvig telemetry' 'redvig telemetry on' 'redvig telemetry off' '~/.redvig/telemetry-allowed' \
+    'https://hog.jonnyzzz.com/i/v0/e/' 'https://us.i.posthog.com/i/v0/e/' \
     REDVIG_ANALYTICS=0 DO_NOT_TRACK=1 '~/.redvig/no-telemetry' '~/.redvig/telemetry/state.json' \
     '~/.redvig/no-update' REDVIG_NO_UPDATE=1 '~/.redvig/index' .env REDVIG_NO_INDEX=1; do
   grep -qF -- "<code>$text</code>" "$site/privacy/index.html" || fail "privacy/ does not name $text"
 done
 grep -qF 'mailto:poc@redvig.dev' "$site/privacy/index.html" || fail 'privacy/ has no contact address'
+for text in 'December 29, 2026' '0.14.1-g0123456789ab' 'off until you say yes' 'Send them? [y/N]' 'Before 0.14' 'on by default' \
+    'Art. 6(1)(a)' 'Art. 6(1)(b)' 'Art. 6(1)(f)' 'standard contractual clauses' Cloudflare PostHog GitHub Stripe; do
+  grep -qF -- "$text" "$site/privacy/index.html" || fail "privacy/ is missing $text"
+done
 find "$site" -name '*.html' | while read -r file; do
   sed -n '/<footer/,$p' "$file" | grep -qE 'href="?/privacy/' || fail "$file has no link to privacy/ in its footer"
+  sed -n '/<footer/,$p' "$file" | grep -qE 'href="?https://jonnyzzz[.]com/impressum/"?>Impressum</a>' || fail "$file has no Impressum in its footer"
 done
 grep -qE 'href="?/privacy/#usage' "$site/index.html" || fail 'index.html does not link the usage event'
+grep -qF 'off until you say yes' "$site/index.html" || fail 'index.html does not say statistics need consent'
+grep -qF 'redvig telemetry off' "$site/index.html" || fail 'index.html does not say how to withdraw consent'
+grep -qF 'only after a yes' "$site/agents.md" || fail 'agents.md does not require the user to say yes'
+grep -qF 'off until you say yes' "$site/llms.txt" || fail 'llms.txt does not say statistics need consent'
 
 # The pages for agents: linked, short, and each command in them exists.
 grep -qE 'href="?/agents.md' "$site/index.html" || fail 'index.html does not link agents.md'

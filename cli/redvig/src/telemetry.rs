@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{contain, tools, updater};
+use crate::{consent, contain, tools, updater};
 
 /// The public, write-only key of the PostHog project.
 const KEY: &str = "phc_IPtbjwwy9YIGg0YNHNxYBePijvTvHEcKAjohah6obYW";
@@ -23,10 +23,10 @@ const PAUSE: Duration = Duration::from_secs(10);
 /// 2026-01-01 as a number of days. A clock before it is wrong.
 const FIRST_DAY: u64 = 20_454;
 
-/// Printed at the start of `redvig mcp`, by the first command that is counted, and when redvig is installed.
+/// Printed at the start of `redvig mcp`.
 pub const NOTICE: &str = "\
 redvig sends usage statistics at most once a week: a random ID, the version, the platform, and how often each command ran.
-Never your code, paths, or searches. To turn this off, set REDVIG_ANALYTICS=0 or DO_NOT_TRACK=1. https://redvig.dev/privacy/";
+Never your code, paths, or searches. To turn this off, run `redvig telemetry off`, or set REDVIG_ANALYTICS=0 or DO_NOT_TRACK=1. https://redvig.dev/privacy/";
 
 /// How a command was called.
 const MCP: &str = "mcp";
@@ -72,7 +72,7 @@ impl Config {
     #[cfg(not(feature = "update-fixture"))]
     fn load() -> Option<Config> {
         crate::version::is_release_build().then(|| Config {
-            url: "https://us.i.posthog.com/i/v0/e/".into(),
+            url: "https://hog.jonnyzzz.com/i/v0/e/".into(),
             ca: None,
             today: None,
             container: vec!["/.dockerenv".into(), "/run/.containerenv".into()],
@@ -105,14 +105,42 @@ pub struct Usage {
 }
 
 impl Usage {
-    /// `None` when they are off, or when this build never sends them. `home` is `~/.redvig`.
+    /// `None` when nobody said yes, when they are off, or when this build never sends them. `home` is `~/.redvig`.
     pub fn load(home: PathBuf) -> Option<Usage> {
         let usage = Usage { home, config: Config::load()? };
+        if !consent::allowed(&usage.home) {
+            // Of a version that did not ask.
+            let _ = consent::forget(&usage.home);
+        }
         (!usage.is_off()).then_some(usage)
     }
 
     fn is_off(&self) -> bool {
+        !consent::allowed(&self.home) || self.is_switched_off()
+    }
+
+    fn is_switched_off(&self) -> bool {
         is_off(&self.home, &self.config.container, |name| std::env::var_os(name))
+    }
+
+    /// Asks a person at the terminal, unless there is an answer or a switch.
+    pub fn ask(home: PathBuf, installing: bool) {
+        let Some(usage) = Config::load().map(|config| Usage { home, config }) else { return };
+        if let Some(today) = usage.config.today().filter(|_| !consent::allowed(&usage.home) && !usage.is_switched_off()) {
+            consent::ask(&usage.home, today, installing);
+        }
+    }
+
+    /// What `redvig telemetry` says.
+    pub fn status(home: PathBuf) -> &'static str {
+        let Some(usage) = Config::load().map(|config| Usage { home, config }) else {
+            return "off: this build of redvig never sends usage statistics";
+        };
+        match (consent::allowed(&usage.home), usage.is_switched_off()) {
+            (true, false) => "on: redvig sends usage statistics at most once a week. `redvig telemetry off` turns them off",
+            (true, true) => "off: here an environment variable, CI, or a container turns the usage statistics off",
+            (false, _) => "off: redvig sends no usage statistics. `redvig telemetry on` turns them on",
+        }
     }
 
     /// Records this session and its calls in the background, and sends the
@@ -128,12 +156,9 @@ impl Usage {
         });
     }
 
-    /// Records one command of the command line, and prints the notice before the first one that is ever counted. It
-    /// takes well under a millisecond, and the command ends without waiting for a request.
-    pub fn command(&self, name: &'static str, failed: bool, stderr: &mut dyn Write) {
-        if !self.home.join("telemetry/state.json").exists() {
-            let _ = writeln!(stderr, "{NOTICE}");
-        }
+    /// Records one command of the command line. It takes well under a millisecond, and the command ends without waiting
+    /// for a request.
+    pub fn command(&self, name: &'static str, failed: bool) {
         if let Some((_, _, claim)) = self.claim(&Calls::from([((CLI, name), [1, failed as u64])]), true) {
             // Nobody waits for the answer, so this counts as sent, whatever happens.
             let _ = post(&self.config, &body(&claim));

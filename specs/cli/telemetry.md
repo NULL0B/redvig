@@ -1,16 +1,47 @@
 # Usage event
 
-redvig sends usage statistics, so that we know how many installations are active and which commands help. It is on by
-default, says so at the start, and has switches to turn it off. One event, few fields, once a
-week. The privacy policy, [redvig.dev/privacy](https://redvig.dev/privacy/) (`website/layouts/privacy.html`), says
-the same for users.
+From 0.14, usage statistics are off until a person says yes. They tell us how many installations are
+active and which commands help. See the [privacy policy](https://redvig.dev/privacy/) (`website/layouts/privacy.html`).
 
-**Budget rule:** one event a week for each installation. No heartbeat, and no event for a command, a session, or a
+**Budget rule:** at most one event a week for each installation. No heartbeat, and no event for a command, a session, or a
 tool call: how often each command ran is a number in the event. A new event or field needs a change of this spec and of the privacy policy first.
+
+## Consent
+
+A release asks in a terminal at `redvig install redvig` (the install script runs it) or on the first search
+a person runs there. Never ask without a terminal, in CI, in a container, under an agent or in `redvig mcp`.
+Without consent, store no usage data and send no event. This also applies to agents and MCP.
+After a yes, the same setting covers terminal commands, agents and MCP.
+
+```text
+May redvig send usage statistics, at most once a week? A random ID, the version, the platform, and how often each
+command ran. Never your code, paths, or searches. To stop later: redvig telemetry off
+Details: https://redvig.dev/privacy/
+Send them? [y/N]
+```
+
+Keep the answer in `~/.redvig`. Stop asking after either answer.
+
+- Yes creates `telemetry-allowed`. Only then can the CLI and MCP count calls and send events.
+- No or just Enter creates `no-telemetry`. Send nothing, even to report the no.
+- After 60 seconds without an answer, or Ctrl-D, leave both files absent. Ask again on a later day, at most
+  three times in all, then stay off. `telemetry-asked` has the number of times and the day of the last one.
+- An agent with a terminal of its own is known by its environment variables, such as `CLAUDECODE` (`AGENTS` in `consent.rs`).
+- An upgrade from before 0.14 starts without consent. Delete the old ID and counts in `~/.redvig/telemetry`
+  before counting anything, even if the first command is `redvig mcp`. Respect an existing `no-telemetry`.
+
+`redvig telemetry` shows the setting. `redvig telemetry on` records a yes and removes `no-telemetry`.
+`redvig telemetry off` records a no, removes `telemetry-allowed` and deletes `~/.redvig/telemetry`.
+Neither command sends an event. An agent may ask the question above. It must never choose for the user
+and may run `redvig telemetry on` only after the user says yes.
 
 ## The event
 
-`POST https://us.i.posthog.com/i/v0/e/`, with this body and nothing else:
+Before 0.14, releases with statistics send directly to `https://us.i.posthog.com/i/v0/e/` by default.
+From 0.14, Cloudflare carries the request to our domain. PostHog runs the proxy there and forwards
+the event to the same project in the USA.
+
+`POST https://hog.jonnyzzz.com/i/v0/e/`, with this body and nothing else:
 
 ```json
 {
@@ -18,7 +49,7 @@ tool call: how often each command ran is a number in the event. A new event or f
   "event": "redvig_active",
   "distinct_id": "7f3c1b52-9d0e-4c7a-8a46-2f1d5b0c9e83",
   "properties": {
-    "version": "0.8.1-g0123456789ab",
+    "version": "0.14.1-g0123456789ab",
     "platform": "macos-arm64",
     "days": 5,
     "cli_rg": 14,
@@ -46,22 +77,21 @@ There is no time in the event: PostHog adds the one at which it arrives. There i
 redvig never repeats an event that the server may have, and PostHog removes duplicates only later. No paths,
 repository names, queries, arguments, results, names of agents, IDEs, hosts, or users, and no error texts.
 
-PostHog also has a newer capture API (`/i/v1/analytics/events`). It requires more: an ID and a time for each event, an
-ID for each request, and a library name. The one that redvig uses stays supported, and PostHog announces its end well
-in advance.
+PostHog processes events for us under its data processing agreement. It includes the EU standard contractual
+clauses for the transfer to the USA. The project discards client IP addresses. Autocapture and session replay are off.
 
 ## When
 
-- A release sends it from `redvig mcp`, or from a tool on the command line, whichever runs when it is due. Both share one
-  state, so a server that runs for weeks and a thousand short commands together still make one event a week. Other
-  commands, such as `--version` and `install`, send and store nothing.
+- With consent and no off switch, a release sends the event from `redvig mcp` or a CLI tool, whichever runs
+  when it is due. They share the same state and weekly limit. Other commands, such as `--version` and
+  `install`, record no usage and send no event.
 - `redvig mcp` works in a background thread: right after the start, and while it runs.
 - A command on the command line stores its call after its output is written. When the event is due, it starts the request
   and ends without waiting. So it cannot learn that nothing arrived, and the event counts as sent.
 - Days are UTC days. A day counts when a session starts or a tool runs.
 - MCP calls are counted in memory and stored 10 s after the first new one, and at the end of the session, so that a call never
   waits for the disk. A session that is killed loses at most the last 10 s.
-- Nothing is sent on the first day of use: an environment that is thrown away makes no event.
+- Nothing is sent on the first day of use with consent: an environment that is thrown away makes no event.
 - After an event, the next one is due 7 days later, at the first session from then on.
 - The claim, "sent today", is on the disk before the request starts. A crash, a lost network, or a server that does not
   answer can lose an event, and never make a second one.
@@ -77,6 +107,10 @@ own, and so does an installation whose `telemetry` directory was deleted.
 
 ## State
 
+The answer files live next to the `telemetry` directory. Without `~/.redvig/telemetry-allowed`, statistics
+are off. If both files exist, `~/.redvig/no-telemetry` wins. A timeout only needs the day and the number
+of tries to decide when to ask again. Keep this separate from usage counts.
+
 `~/.redvig/telemetry/`, for its owner only:
 
 - `state.json`: `id`; `seen`, the last day with a session; `days`; `sent`, the day of the last event; `tried`, the day of
@@ -85,15 +119,14 @@ own, and so does an installation whose `telemetry` directory was deleted.
 
 If the state cannot be written, nothing is sent. A damaged state is replaced, as if an event had been sent today.
 
-## Telling the user
+## Notice
 
-When it is on, `redvig mcp` prints a short notice with the switches to the standard error at each start. On the command
-line, only the first command that is counted prints it, since each line costs an agent tokens. `redvig install
-redvig` prints it too, but not for an automatic update. `redvig --help`, the README, the homepage, and the policy say the same.
+`redvig mcp` prints a notice on standard error at each start only when statistics are on.
+The CLI and installer print no notice. The question takes its place.
 
-## Turning it off
+## Off switches
 
-Any of these. Then there is no request, and no ID or file is made:
+These override a yes. No environment variable can turn statistics on. While off, record no usage and send no event.
 
 - The file `~/.redvig/no-telemetry` exists. Its contents are ignored. This works with every agent; some agents pass
   only a few environment variables to an MCP server.
@@ -107,9 +140,7 @@ It is also off:
 - in a container: `/.dockerenv` or `/run/.containerenv` exists, or `KUBERNETES_SERVICE_HOST` is set;
 - in a build that is not a release.
 
-An ID from before stays in `state.json`. Deleting `~/.redvig/telemetry` deletes it, and then nothing on the machine
-leads to the events that were sent. Updates have their own switch ([../distribution/updates.md](../distribution/updates.md)):
-neither turns the other off.
+Updates have [their own switch](../distribution/updates.md). Neither switch affects the other.
 
 ## Transport
 
@@ -120,8 +151,16 @@ through the standard input, since other users can read the arguments of a proces
 
 ## Tests
 
+Check the exact question, both answers, Enter, the 60 s timeout, retries on different days and the three tries
+in all. Check install and the first search. With no terminal, in CI, in a container, under an agent and in MCP,
+check that there is no question. Without a yes, check for no usage state and no request. The policy and this file show the same question as redvig.
+
+Upgrade with an old ID and counts. Check that they are deleted and statistics stay off. Check the three
+commands and the files each leaves. Test each off switch after a yes. Check that only MCP prints the notice,
+and only when on. Check the release address without calling it.
+
 `//cli:unit_tests` (`telemetry::`) has the days, the clock, the damaged and the unwritable state, and the off switches.
 `//cli:telemetry_end_to_end` runs sessions of the fixture build against a local server: the exact body, also compared
 with the examples in this file and in the privacy policy; parallel sessions; every off switch; and a server that hangs or
 fails. The fixture build reads `REDVIG_TEST_TELEMETRY_*` and sends nothing without them. The test checks that the
-shipped core has no `REDVIG_TEST_*` name. No test sends an event to PostHog.
+shipped core has no `REDVIG_TEST_*` name. Use only the local server. Never send a test event to PostHog or its proxy.
