@@ -1046,7 +1046,9 @@ fn only_regular_files_are_read() {
 fn code_is_found_by_its_shape() {
     let repo = Repo::new("code");
     repo.write("c/alloc.c", "int f(void)\n{\n\tp = kmalloc(size,\n\t\t/* now */ GFP_ATOMIC);\n\tq = kmalloc(size, GFP_KERNEL);\n}\n");
-    repo.write("c/big.c", &format!("int kmalloc, GFP_ATOMIC;\n{}", "int a;\n".repeat(400_000)));
+    repo.write("c/big.c", &format!("int f(void) {{ kmalloc(1, GFP_ATOMIC); }}\n{}", "int a;\n".repeat(400_000)));
+    // It has the words and not their order, so nothing is said of it.
+    repo.write("c/words.c", &format!("int kmalloc, GFP_ATOMIC;\n{}", "int a;\n".repeat(400_000)));
     repo.write("c/nul.c", "char *a = \"\0\"; int f(void) { kmalloc(1, GFP_ATOMIC); }\n");
     repo.write("web/a.ts", "a.close();\nif (b.c.close()) { }\n");
     repo.write("notes.txt", "kmalloc(1, GFP_ATOMIC); a.close();\n");
