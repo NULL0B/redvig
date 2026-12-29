@@ -11,7 +11,7 @@ const SHIPPED: [&str; 3] = ["bundled", "downloaded", "derived-source"];
 
 /// Components that no file of the build names with a version. Their versions are checked by hand.
 const BY_HAND: [(&str, &str, bool); 7] = [
-    ("musl", "linked into the Linux binaries by toolchains_musl", true),
+    ("musl", "the libc of the Rust toolchain, linked into the Linux binaries", true),
     ("llvm", "linked into the binaries by the Rust toolchain", true),
     ("mcp-steroid", "adapted in our code", true),
     ("kotlin", "the compiler of rules_kotlin", false),

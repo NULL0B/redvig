@@ -73,6 +73,8 @@ workflow hand to each other are not distributions.
   logic are adapted from it. The file names JetBrains as the supplier, pins the upstream release tag
   it was adapted from in `version` and `purl` (`pkg:github/JetBrains/mcp-steroid@<tag>`), links the
   repository, and carries the upstream NOTICE verbatim in `redvig:notice`.
+- `rust` has the licenses of the crates in the standard library too (`library/Cargo.lock` of that Rust version), and of
+  its Unicode tables. Compare them when Rust is upgraded.
 - The Rust dependencies of the first release (see [../cli/rust.md](../cli/rust.md) for the list), each
   with the `usage: bundled` file.
 - The components our build and release use, each with the `usage: build-tool` file: the pinned Hugo
