@@ -19,7 +19,7 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 /// The journal needs longer than this only when it is very old or the machine is very busy.
-pub const PATIENCE: Duration = Duration::from_millis(800);
+const PATIENCE: Duration = Duration::from_millis(800);
 /// More changes than this are not worth a look at each.
 const MAX_EVENTS: usize = 50_000;
 
@@ -221,8 +221,8 @@ impl Drop for Mark {
 }
 
 /// All that changed below `root` since a moment, and until this call. `root` is a real path. `None` too when the journal
-/// needs longer than `patience`.
-pub fn since(root: &Path, store: &Path, then: &Moment, patience: Duration) -> Option<Vec<Event>> {
+/// needs longer than `PATIENCE`.
+pub fn since(root: &Path, store: &Path, then: &Moment) -> Option<Vec<Event>> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let api = api()?;
     // The journal has the real path of the mark, also when the home directory is behind a link.
@@ -270,7 +270,7 @@ pub fn since(root: &Path, store: &Path, then: &Moment, patience: Duration) -> Op
     let mut sure = false;
     if made {
         let seen = state.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let (seen, _) = state.wake.wait_timeout_while(seen, patience, |s| !s.done()).unwrap_or_else(|e| e.into_inner());
+        let (seen, _) = state.wake.wait_timeout_while(seen, PATIENCE, |s| !s.done()).unwrap_or_else(|e| e.into_inner());
         sure = seen.done() && !seen.unsure;
     }
     if started {
