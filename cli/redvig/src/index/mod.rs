@@ -18,6 +18,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(target_os = "macos")]
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -383,9 +384,15 @@ fn signature(root: &Path, rules: &[Vec<u8>]) -> u64 {
 /// The journal answers in about 15 ms, whatever the size. To ask for the state of each file is as quick up to this size.
 #[cfg(target_os = "macos")]
 const JOURNAL_FILES: usize = 50_000;
-/// Reading a million events takes about 0.1 s.
+/// Events of the whole system since the mark, until it is renewed. A mark of some minutes ago costs 0.1 to 0.3 s: the
+/// journal then reads old events from the disk.
 #[cfg(target_os = "macos")]
-const JOURNAL_STEP: u64 = 100_000;
+const JOURNAL_STEP: u64 = 2_000;
+/// Up to this size, comparing all files takes less than a slow answer of the journal, so a query waits only `JOURNAL_SHORT`.
+#[cfg(target_os = "macos")]
+const JOURNAL_SHORT_FILES: usize = 150_000;
+#[cfg(target_os = "macos")]
+const JOURNAL_SHORT: Duration = Duration::from_millis(50);
 /// After this many seconds, a query compares all files with the disk again.
 #[cfg(target_os = "macos")]
 const JOURNAL_TRUST: u64 = 600;
@@ -530,19 +537,20 @@ impl Index {
     /// query looks at all, and from then on `seen` has the moment and what differed. `None`: this is not the way to do it.
     #[cfg(target_os = "macos")]
     fn changes_by_journal(&self, asked: usize) -> Option<Changes> {
-        match std::env::var("REDVIG_JOURNAL").as_deref() {
+        let patience = match std::env::var("REDVIG_JOURNAL").as_deref() {
             Ok("0") => return None,
-            Ok("always") => {}
+            Ok("always") => journal::PATIENCE,
             _ if asked < JOURNAL_FILES => return None,
-            _ => {}
-        }
+            _ if asked < JOURNAL_SHORT_FILES => JOURNAL_SHORT,
+            _ => journal::PATIENCE,
+        };
         let m = &self.manifest;
         // Before anything is looked at: what happens meanwhile is asked for again next time.
         let now = journal::now(&self.root, &self.store)?;
         let path = self.store.join("seen");
         let old = Seen::read(&path).filter(|s| s.index == self.name && s.fits(&now));
         if let Some(mut seen) = old
-            && let Some(events) = journal::since(&self.root, &self.store, &seen.moment)
+            && let Some(events) = journal::since(&self.root, &self.store, &seen.moment, patience)
             && self.add_events(&events, &mut seen)
         {
             let changes = self.changes_in(seen.dirs.par_iter().map(|i| *i as usize), seen.files.par_iter().map(|i| *i as usize), None);
