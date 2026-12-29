@@ -70,7 +70,7 @@ generates `THIRD-PARTY-NOTICES.txt` from these files.
 | [rayon-core.cdx.json](rayon-core.cdx.json) | rayon-core 1.13.0 (Core APIs for Rayon) | MIT OR Apache-2.0 | `bundled` |
 | [rayon.cdx.json](rayon.cdx.json) | rayon 1.12.0 (Simple work-stealing parallelism for Rust) | MIT OR Apache-2.0 | `bundled` |
 | [regex-automata.cdx.json](regex-automata.cdx.json) | regex-automata 0.4.19 (Automata construction and matching using regular expressions.) | MIT OR Apache-2.0 | `bundled` |
-| [regex-syntax.cdx.json](regex-syntax.cdx.json) | regex-syntax 0.8.12 (A regular expression parser.) | MIT OR Apache-2.0 | `bundled` |
+| [regex-syntax.cdx.json](regex-syntax.cdx.json) | regex-syntax 0.8.12 (A regular expression parser.) | (MIT OR Apache-2.0) AND Unicode-DFS-2016 | `bundled` |
 | [rustversion.cdx.json](rustversion.cdx.json) | rustversion 1.0.23 (Conditional compilation according to rustc compiler version) | MIT OR Apache-2.0 | `build-tool` |
 | [same-file.cdx.json](same-file.cdx.json) | same-file 1.0.6 (A simple crate for determining whether two file paths point to the same file.) | Unlicense OR MIT | `bundled` |
 | [scopeguard.cdx.json](scopeguard.cdx.json) | scopeguard 1.2.0 (A RAII scope guard that will run a given closure when it goes out of scope, even if the…) | MIT OR Apache-2.0 | `bundled` |
@@ -80,14 +80,14 @@ generates `THIRD-PARTY-NOTICES.txt` from these files.
 | [winapi-util.cdx.json](winapi-util.cdx.json) | winapi-util 0.1.11 (A dumping ground for high level safe wrappers over windows-sys.) | Unlicense OR MIT | `bundled` |
 | [windows-link.cdx.json](windows-link.cdx.json) | windows-link 0.2.1 (Linking for Windows) | MIT OR Apache-2.0 | `bundled` |
 | [windows-sys.cdx.json](windows-sys.cdx.json) | windows-sys 0.61.2 (Rust for Windows) | MIT OR Apache-2.0 | `bundled` |
-| [rust.cdx.json](rust.cdx.json) | Rust 1.99.1 (pinned via rules_rust 0.75.0), the toolchain that builds the redvig CLI | MIT OR Apache-2.0 | `bundled`, `build-tool` |
+| [rust.cdx.json](rust.cdx.json) | Rust 1.99.1 (pinned via rules_rust 0.75.0), the toolchain that builds the redvig CLI, with the crates in its standard library | (MIT OR Apache-2.0) AND Unicode-3.0 | `bundled`, `build-tool` |
 | [rules_rust.cdx.json](rules_rust.cdx.json) | rules_rust 0.75.0 (Bazel rules for Rust) | Apache-2.0 | `build-tool` |
 | [runfiles.cdx.json](runfiles.cdx.json) | runfiles 0.3.0 (runfiles lookup for Rust tests), the CLI integration test's binary resolution | Apache-2.0 | `build-tool` |
 | [mcp-steroid.cdx.json](mcp-steroid.cdx.json) | [JetBrains/mcp-steroid](https://github.com/JetBrains/mcp-steroid) v0.102, our previous version (the Kotlin/MCP core: launcher, PATH and guard logic adapted from `BinLauncher.kt`) | Apache-2.0 | `derived-source` |
 | [hermetic_cc_toolchain.cdx.json](hermetic_cc_toolchain.cdx.json) | hermetic_cc_toolchain 4.3.0 (Bazel C toolchain on Zig), the link of the macOS binary on Linux | MIT | `build-tool` |
 | [zig.cdx.json](zig.cdx.json) | Zig 0.15.2 (only its C compiler and linker), the link of the macOS binary on Linux | MIT | `build-tool` |
 | [toolchains_musl.cdx.json](toolchains_musl.cdx.json) | toolchains_musl 0.2.0 (Bazel rules for static musl toolchains), the Linux static-binary build | Apache-2.0 | `build-tool` |
-| [musl.cdx.json](musl.cdx.json) | musl 1.2.3 (the libc statically linked into the Linux redvig binary) | MIT | `bundled` |
+| [musl.cdx.json](musl.cdx.json) | musl 1.2.5 (the libc of the pinned Rust toolchain, statically linked into the Linux redvig binary) | MIT | `bundled` |
 | [llvm.cdx.json](llvm.cdx.json) | LLVM 23.1.1 (compiler-rt builtins and libunwind, bundled by the pinned Rust toolchain) | Apache-2.0 with LLVM exception | `bundled`, `build-tool` |
 | [ripgrep.cdx.json](ripgrep.cdx.json) | ripgrep 16.0.0 (the pinned release binary that the search tests compare with) | Unlicense OR MIT | `build-tool` |
 | [rules_shell.cdx.json](rules_shell.cdx.json) | rules_shell 0.10.0 (Bazel rules for POSIX sh scripts: `sh_test` etc.), the shell tests | Apache-2.0 | `build-tool` |
